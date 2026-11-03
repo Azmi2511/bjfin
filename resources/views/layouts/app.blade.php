@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-[#FAF8F5]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FAF8F5]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,9 +14,6 @@
 
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
-
-    <!-- Alpine.js CDN -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <!-- SweetAlert2 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -64,19 +61,19 @@
 
             <!-- Section 1: Utama -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Utama</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{{ __('Utama') }}</p>
                 
                 <a href="{{ route('dashboard') }}" 
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->routeIs('dashboard') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <i data-lucide="layout-dashboard" class="w-4 h-4 {{ request()->routeIs('dashboard') ? 'text-white' : 'text-slate-400' }}"></i>
-                    <span class="flex-1">Dasbor</span>
+                    <span class="flex-1">{{ __('Dasbor') }}</span>
                 </a>
 
                 <a href="{{ url('/validation') }}" 
                    class="flex items-center justify-between px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->is('validation*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <div class="flex items-center gap-3">
                         <i data-lucide="check-square" class="w-4 h-4 {{ request()->is('validation*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Validasi Transaksi</span>
+                        <span>{{ __('Validasi Transaksi') }}</span>
                     </div>
                     @if(($pendingValidationCount ?? 0) > 0)
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ request()->is('validation*') ? 'bg-white text-[#C62828]' : 'bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A]' }} font-mono shadow-2xs">
@@ -88,61 +85,51 @@
                 <a href="{{ route('transaksi.umum-input') }}" 
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->routeIs('transaksi.umum*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <i data-lucide="book-open" class="w-4 h-4 {{ request()->routeIs('transaksi.umum*') ? 'text-white' : 'text-slate-400' }}"></i>
-                    <span class="flex-1">Kas & Memorial Pusat</span>
+                    <span class="flex-1">{!! __('Kas & Memorial Pusat') !!}</span>
+                </a>
+
+                <a href="{{ route('transaksi.riwayat') }}" 
+                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->routeIs('transaksi.riwayat*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
+                    <i data-lucide="history" class="w-4 h-4 {{ request()->routeIs('transaksi.riwayat*') ? 'text-white' : 'text-slate-400' }}"></i>
+                    <span class="flex-1">{!! __('Riwayat Transaksi') !!}</span>
                 </a>
             </div>
 
             <!-- Section 2: Laporan & Ekspor -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Laporan</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{!! __('Laporan') !!}</p>
                 
                 <a href="{{ url('/reports') }}" 
                    class="flex items-center justify-between px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->is('reports*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <div class="flex items-center gap-3">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4 {{ request()->is('reports*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Laporan Keuangan</span>
+                        <span>{!! __('Laporan Keuangan') !!}</span>
                     </div>
                 </a>
             </div>
 
             <!-- Section 3: Pengaturan & Profil -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Pengaturan</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{!! __('Pengaturan') !!}</p>
                 
                 <a href="{{ route('profile.edit') }}" 
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->routeIs('profile*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <i data-lucide="shield-check" class="w-4 h-4 {{ request()->routeIs('profile*') ? 'text-white' : 'text-slate-400' }}"></i>
-                    <span class="flex-1">Profil & Keamanan Akun</span>
+                    <span class="flex-1">{!! __('Profil & Keamanan Akun') !!}</span>
                 </a>
             </div>
 
         </nav>
 
-        <!-- Sidebar Footer: User Info & Logout -->
-        <div class="p-3 border-t border-[#E5E0D8] bg-[#FAF8F5]">
-            @auth
-                <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#E5E0D8] shadow-2xs">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-8 h-8 rounded-full bg-[#C62828] text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs border border-red-500/20">
-                            {{ strtoupper(substr(Auth::user()->nama ?? Auth::user()->name ?? 'U', 0, 2)) }}
-                        </div>
-                        <div class="flex flex-col min-w-0">
-                            <span class="text-xs font-bold text-slate-900 truncate">{{ Auth::user()->nama ?? Auth::user()->name }}</span>
-                            <span class="text-[10px] text-slate-500 capitalize truncate">{{ str_replace('_', ' ', Auth::user()->role ?? 'Bendahara') }}</span>
-                        </div>
-                    </div>
-                    <form method="POST" action="{{ route('logout') }}" class="shrink-0">
-                        @csrf
-                        <button type="submit" title="Keluar dari sistem" class="p-1.5 rounded-lg text-slate-400 hover:text-[#C62828] hover:bg-red-50 transition">
-                            <i data-lucide="log-out" class="w-4 h-4"></i>
-                        </button>
-                    </form>
+        <!-- Sidebar Footer: Status Sistem BUMDesa -->
+        <div class="p-3 border-t border-[#E5E0D8] bg-[#FAF8F5]/80">
+            <div class="flex items-center justify-between px-2.5 py-2 text-[11px] text-slate-500 rounded-xl bg-white border border-[#E5E0D8]">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                    <span class="font-medium text-slate-700">{{ __('Sistem Aktif') }}</span>
                 </div>
-            @else
-                <a href="{{ route('login') }}" class="w-full flex items-center justify-center gap-2 px-3 py-2 bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold rounded-xl text-xs transition shadow-xs">
-                    <i data-lucide="log-in" class="w-4 h-4"></i> Masuk Sistem
-                </a>
-            @endauth
+                <span class="font-mono text-[10px] text-slate-400 font-semibold">SAK ETAP</span>
+            </div>
         </div>
 
     </aside>
@@ -155,7 +142,7 @@
             <div class="h-full w-full max-w-[1720px] mx-auto flex items-center justify-between">
                 <!-- Left: Mobile Toggle & Page Title -->
                 <div class="flex items-center gap-3">
-                    <button @click="sidebarOpen = true" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition focus:outline-none">
+                    <button @click="sidebarOpen = true" aria-label="Buka Menu Navigasi" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-[#C62828]">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
 
@@ -166,47 +153,247 @@
                     </div>
                 </div>
 
-                <!-- Right: Quick Actions & Profile Dropdown -->
-                <div class="flex items-center gap-3">
-                    
-                    @if(($pendingValidationCount ?? 0) > 0)
-                        <a href="{{ url('/validation') }}" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-900 border border-amber-300 rounded-xl text-xs font-semibold hover:bg-amber-100 transition">
-                            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
-                            <span>{{ $pendingValidationCount }} Menunggu Validasi</span>
-                        </a>
-                    @endif
+                <!-- Right: Quick Actions, Notifications & User Profile -->
+                <div class="flex items-center gap-2 sm:gap-3">
 
-                    <a href="{{ route('transaksi.umum-input') }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#C62828] hover:bg-[#9A1B1B] text-white rounded-xl text-xs font-semibold shadow-xs transition focus:outline-none focus:ring-2 focus:ring-[#C62828]">
-                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Catat Kas Pusat</span>
-                    </a>
+                    <!-- Notification Dropdown -->
+                    <div class="relative" x-data="{ notifOpen: false }" @keydown.escape.window="notifOpen = false">
+                        <button @click="notifOpen = !notifOpen" 
+                                type="button"
+                                aria-label="Buka panel notifikasi"
+                                class="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-[#C62828]">
+                            <i data-lucide="bell" class="w-5 h-5"></i>
+                            @if(($pendingValidationCount ?? 0) > 0)
+                                <span class="absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#C62828] text-white text-[10px] font-bold font-mono shadow-xs">
+                                    {{ $pendingValidationCount > 99 ? '99+' : $pendingValidationCount }}
+                                </span>
+                            @endif
+                        </button>
+
+                        <!-- Notification Popover Menu -->
+                        <div x-show="notifOpen" 
+                             @click.away="notifOpen = false" 
+                             x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 scale-95"
+                             x-transition:enter-end="opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 scale-100"
+                             x-transition:leave-end="opacity-0 scale-95"
+                             class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-[#E5E0D8] py-2 z-50 text-xs">
+                            
+                            <div class="px-4 py-2.5 border-b border-[#E5E0D8] flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-slate-900 text-sm">{{ __('Notifikasi') }}</span>
+                                    @if(($pendingValidationCount ?? 0) > 0)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                            {{ $pendingValidationCount }} {{ __('menunggu') }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <a href="{{ url('/validation') }}" class="text-[11px] font-semibold text-[#C62828] hover:underline">
+                                    {{ __('Pusat Validasi') }}
+                                </a>
+                            </div>
+
+                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                @if(($pendingValidationCount ?? 0) > 0)
+                                    <!-- Pending Validation Summary Alert -->
+                                    <a href="{{ url('/validation') }}" class="flex items-start gap-3 p-3.5 hover:bg-amber-50/50 transition group">
+                                        <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                                            <i data-lucide="check-square" class="w-4 h-4"></i>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-bold text-slate-900 group-hover:text-[#C62828] transition truncate">
+                                                {{ $pendingValidationCount }} {{ __('Transaksi Menunggu Validasi') }}
+                                            </p>
+                                            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                                {{ __('Transaksi dari kasir unit usaha memerlukan verifikasi persetujuan Bendahara Umum.') }}
+                                            </p>
+                                        </div>
+                                    </a>
+
+                                    @if(isset($recentPendingTransactions) && $recentPendingTransactions->isNotEmpty())
+                                        @foreach($recentPendingTransactions->take(3) as $pendingTx)
+                                            <a href="{{ url('/validation') }}" class="flex items-start gap-3 p-3 hover:bg-[#FAF8F5] transition">
+                                                <div class="w-7 h-7 rounded-lg bg-red-50 text-[#C62828] flex items-center justify-center shrink-0 mt-0.5 font-bold text-[10px]">
+                                                    {{ strtoupper(substr($pendingTx->unitUsaha->nama_unit ?? 'UN', 0, 2)) }}
+                                                </div>
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex items-center justify-between gap-1">
+                                                        <span class="font-semibold text-slate-800 truncate">{{ $pendingTx->unitUsaha->nama_unit ?? __('Unit Usaha') }}</span>
+                                                        <span class="font-mono text-[11px] font-bold text-slate-900">Rp {{ number_format($pendingTx->nominal, 0, ',', '.') }}</span>
+                                                    </div>
+                                                    <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ $pendingTx->keterangan ?? __('Transaksi unit') }}</p>
+                                                    <span class="text-[10px] text-slate-400 font-mono">{{ \Carbon\Carbon::parse($pendingTx->tanggal)->format('d/m/Y') }}</span>
+                                                </div>
+                                            </a>
+                                        @endforeach
+                                    @endif
+                                @else
+                                    <div class="p-6 text-center">
+                                        <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
+                                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                        </div>
+                                        <p class="font-bold text-slate-800">{{ __('Tidak ada transaksi tertunda') }}</p>
+                                        <p class="text-[11px] text-slate-500 mt-1">{{ __('Semua transaksi unit lapangan telah divalidasi dan tersinkronisasi.') }}</p>
+                                    </div>
+                                @endif
+
+                                <!-- Periodic Reports Quick Info -->
+                                <a href="{{ url('/reports') }}" class="flex items-start gap-3 p-3.5 hover:bg-slate-50 transition group">
+                                    <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+                                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="font-bold text-slate-900 group-hover:text-blue-700 transition">
+                                            {{ __('Laporan Keuangan SAK ETAP') }}
+                                        </p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">
+                                            {{ __('Periksa neraca, laba rugi, dan ekspor formulir resmi kecamatan.') }}
+                                        </p>
+                                    </div>
+                                </a>
+                            </div>
+
+                            <div class="p-2 border-t border-[#E5E0D8] bg-[#FAF8F5]/50">
+                                <a href="{{ url('/validation') }}" class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 hover:text-[#C62828] hover:bg-white transition">
+                                    <span>{{ __('Buka Seluruh Riwayat Validasi') }}</span>
+                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                </a>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Language Switcher Dropdown -->
+                    <div class="relative" x-data="{ langOpen: false }" @keydown.escape.window="langOpen = false">
+                        <button @click="langOpen = !langOpen" 
+                                type="button"
+                                aria-label="Ganti bahasa aplikasi"
+                                class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] hover:bg-slate-100 text-xs font-bold text-slate-700 transition focus:outline-none focus:ring-2 focus:ring-[#C62828]">
+                            <span>{{ app()->getLocale() === 'en' ? '🇬🇧' : '🇮🇩' }}</span>
+                            <span class="uppercase text-[11px] font-mono font-bold">{{ app()->getLocale() }}</span>
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+                        </button>
+
+                        <div x-show="langOpen" 
+                             @click.away="langOpen = false" 
+                             x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 scale-95"
+                             x-transition:enter-end="opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 scale-100"
+                             x-transition:leave-end="opacity-0 scale-95"
+                             class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-[#E5E0D8] py-1.5 z-50 text-xs">
+                            <div class="px-3 py-1.5 border-b border-[#E5E0D8] text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                {{ __('Pilihan Bahasa') }}
+                            </div>
+                            <a href="{{ route('locale.switch', ['locale' => 'id']) }}" 
+                               class="flex items-center justify-between px-3.5 py-2 hover:bg-[#FAF8F5] transition {{ app()->getLocale() === 'id' ? 'font-bold text-[#C62828]' : 'text-slate-700' }}">
+                                <span class="flex items-center gap-2">
+                                    <span>🇮🇩</span>
+                                    <span>Bahasa Indonesia</span>
+                                </span>
+                                @if(app()->getLocale() === 'id')
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-[#C62828]"></i>
+                                @endif
+                            </a>
+                            <a href="{{ route('locale.switch', ['locale' => 'en']) }}" 
+                               class="flex items-center justify-between px-3.5 py-2 hover:bg-[#FAF8F5] transition {{ app()->getLocale() === 'en' ? 'font-bold text-[#C62828]' : 'text-slate-700' }}">
+                                <span class="flex items-center gap-2">
+                                    <span>🇬🇧</span>
+                                    <span>English</span>
+                                </span>
+                                @if(app()->getLocale() === 'en')
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-[#C62828]"></i>
+                                @endif
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Vertical Separator -->
+                    <div class="h-6 w-px bg-[#E5E0D8]"></div>
 
                     @auth
-                        <div class="relative" x-data="{ userMenuOpen: false }">
-                            <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 transition focus:outline-none">
-                                <div class="w-8 h-8 rounded-full bg-[#FFEBEE] text-[#C62828] font-bold flex items-center justify-center text-xs border border-red-200 shadow-2xs">
+                        <!-- User Profile Trigger & Menu with Name and Role -->
+                        <div class="relative" x-data="{ userMenuOpen: false }" @keydown.escape.window="userMenuOpen = false">
+                            <button @click="userMenuOpen = !userMenuOpen" 
+                                    type="button"
+                                    aria-label="Menu profil pengguna"
+                                    class="flex items-center gap-2.5 p-1 sm:px-2 sm:py-1.5 rounded-xl hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-[#C62828]">
+                                <div class="w-8 h-8 rounded-full bg-[#FFEBEE] text-[#C62828] font-bold flex items-center justify-center text-xs border border-red-200 shadow-2xs shrink-0">
                                     {{ strtoupper(substr(Auth::user()->nama ?? Auth::user()->name ?? 'U', 0, 2)) }}
                                 </div>
-                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+                                <div class="hidden sm:flex flex-col text-left min-w-0">
+                                    <span class="text-xs font-bold text-slate-900 truncate max-w-[140px] leading-tight">
+                                        {{ Auth::user()->nama ?? Auth::user()->name }}
+                                    </span>
+                                    <span class="text-[10px] font-medium text-slate-500 truncate max-w-[140px]">
+                                        {{ Auth::user()->jabatan ?? __('Bendahara Umum') }}
+                                    </span>
+                                </div>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="userMenuOpen ? 'rotate-180' : ''"></i>
                             </button>
 
-                            <div x-show="userMenuOpen" @click.away="userMenuOpen = false" x-cloak
-                                 class="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-[#E5E0D8] py-1 z-50 text-xs">
-                                <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
-                                    <p class="font-bold text-slate-900 truncate">{{ Auth::user()->nama ?? Auth::user()->name }}</p>
-                                    <p class="text-[11px] text-slate-500 truncate">{{ Auth::user()->email }}</p>
+                            <!-- User Profile Popover Dropdown -->
+                            <div x-show="userMenuOpen" 
+                                 @click.away="userMenuOpen = false" 
+                                 x-cloak
+                                 x-transition:enter="transition ease-out duration-150"
+                                 x-transition:enter-start="opacity-0 scale-95"
+                                 x-transition:enter-end="opacity-100 scale-100"
+                                 x-transition:leave="transition ease-in duration-100"
+                                 x-transition:leave-start="opacity-100 scale-100"
+                                 x-transition:leave-end="opacity-0 scale-95"
+                                 class="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#E5E0D8] py-1.5 z-50 text-xs">
+                                
+                                <!-- User Identity Banner in Dropdown -->
+                                <div class="px-4 py-3 border-b border-[#E5E0D8] bg-[#FAF8F5]/60">
+                                    <div class="flex items-center gap-2.5">
+                                        <div class="w-9 h-9 rounded-full bg-[#C62828] text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
+                                            {{ strtoupper(substr(Auth::user()->nama ?? Auth::user()->name ?? 'U', 0, 2)) }}
+                                        </div>
+                                        <div class="flex flex-col min-w-0">
+                                            <p class="font-bold text-slate-900 truncate text-xs">{{ Auth::user()->nama ?? Auth::user()->name }}</p>
+                                            <p class="text-[11px] text-slate-500 truncate">{{ Auth::user()->email }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2.5">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#C62828] border border-red-200">
+                                            {{ Auth::user()->jabatan ?? __('Bendahara Umum') }}
+                                        </span>
+                                    </div>
                                 </div>
-                                <a href="{{ route('profile.edit') }}" class="flex items-center gap-2 px-4 py-2 text-slate-700 hover:bg-slate-50 font-medium">
-                                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Profil & Keamanan
-                                </a>
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button type="submit" class="w-full flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 font-medium text-left">
-                                        <i data-lucide="log-out" class="w-4 h-4"></i> Keluar
-                                    </button>
-                                </form>
+
+                                <div class="py-1">
+                                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-[#FAF8F5] hover:text-[#C62828] font-medium transition">
+                                        <i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-400"></i>
+                                        <span>{{ __('Ringkasan Dasbor') }}</span>
+                                    </a>
+                                    <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-[#FAF8F5] hover:text-[#C62828] font-medium transition">
+                                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                                        <span>{{ __('Profil & Keamanan Akun') }}</span>
+                                    </a>
+                                </div>
+
+                                <div class="border-t border-[#E5E0D8] pt-1 mt-1">
+                                    <form method="POST" action="{{ route('logout') }}">
+                                        @csrf
+                                        <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-red-600 hover:bg-red-50 font-semibold text-left transition">
+                                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                                            <span>{{ __('Keluar dari Sistem') }}</span>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </div>
+                    @else
+                        <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C62828] hover:bg-[#9A1B1B] text-white rounded-xl text-xs font-semibold shadow-xs transition">
+                            <i data-lucide="log-in" class="w-4 h-4"></i>
+                            <span>{{ __('Masuk') }}</span>
+                        </a>
                     @endauth
 
                 </div>
@@ -226,9 +413,9 @@
             <div class="w-full max-w-[1720px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <img src="{{ asset('assets/logo.png') }}" alt="Logo BUMDesa" class="w-4 h-4 object-contain">
-                    <p>© {{ date('Y') }} BJFin BUMDesa Kuala Alam. Sistem Pengelolaan Keuangan Desa.</p>
+                    <p>© {{ date('Y') }} BJFin BUMDesa Kuala Alam. {{ __('Sistem Pengelolaan Keuangan Desa.') }}</p>
                 </div>
-                <p class="text-[11px] text-slate-400">Kecamatan Bengkalis, Kabupaten Bengkalis, Riau</p>
+                <p class="text-[11px] text-slate-400">{{ __('Kecamatan Bengkalis, Kabupaten Bengkalis, Riau') }}</p>
             </div>
         </footer>
 

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\ChartOfAccount;
+use App\Models\Jurnal;
+use App\Models\JurnalDetail;
 use App\Models\Transaksi;
 use App\Models\UnitUsaha;
 use App\Models\User;
@@ -40,10 +42,37 @@ class BumdesWorkflowTest extends TestCase
         $response->assertSee('Kas & Memorial Pusat', false);
         $response->assertSee('Laporan Keuangan');
 
+        // Pastikan ada data transaksi 2026 untuk menguji perhitungan KPI riil (675.000 masuk - 25.000 keluar = 650.000 saldo)
+        $pusat = UnitUsaha::where('kode_unit', 'PUSAT')->firstOrFail();
+        Transaksi::firstOrCreate(
+            ['keterangan' => 'Pendapatan Bunga Kas 2026'],
+            [
+                'id_unit' => $pusat->id_unit,
+                'id_user' => 1,
+                'tanggal' => '2026-01-10',
+                'jenis_transaksi' => 'masuk',
+                'kode_akun' => '413',
+                'nominal' => 675000,
+                'status' => 'disetujui',
+            ]
+        );
+        Transaksi::firstOrCreate(
+            ['keterangan' => 'Beban Operasional Kas 2026'],
+            [
+                'id_unit' => $pusat->id_unit,
+                'id_user' => 1,
+                'tanggal' => '2026-01-15',
+                'jenis_transaksi' => 'keluar',
+                'kode_akun' => '512',
+                'nominal' => 25000,
+                'status' => 'disetujui',
+            ]
+        );
+
         // Verifikasi card Uang Keluar dan Saldo Kas & Bank menampilkan nominal riil yang benar
         $response2026 = $this->get(route('dashboard', ['tahun' => 2026]));
         $response2026->assertStatus(200);
-        $response2026->assertSee('Saldo Kas & Bank (Tersedia)', false);
+        $response2026->assertSee('Saldo Kas & Bank Tersedia', false);
         $response2026->assertSee('650.000');
         $response2026->assertSee('Uang Keluar');
         $response2026->assertSee('25.000');
@@ -394,6 +423,153 @@ class BumdesWorkflowTest extends TestCase
 
         $this->assertEquals($totalDebit, $totalKredit);
         $this->assertEquals(150000, $totalDebit);
+    }
+
+    /**
+     * Tampilan form kas umum menampilkan kode akun 111, 112, dan daftar COA.
+     */
+    public function test_umum_input_displays_account_code_numbers(): void
+    {
+        $response = $this->get(route('transaksi.umum-input'));
+        $response->assertStatus(200);
+
+        // Memastikan kode kas tunai (111) dan rekening bank (112) tampil di form
+        $response->assertSee('111');
+        $response->assertSee('112');
+        $response->assertSee('Kas Tunai');
+        $response->assertSee('Rekening Bank');
+
+        // Memastikan kode akun pos anggaran seperti 512, 413 tampil
+        $response->assertSee('512');
+        $response->assertSee('413');
+    }
+
+    /**
+     * Bendahara Umum dapat melihat halaman riwayat transaksi lengkap.
+     */
+    public function test_bendahara_umum_can_view_transaction_history(): void
+    {
+        $response = $this->get(route('transaksi.riwayat'));
+        $response->assertStatus(200);
+        $response->assertSee('Kelola Riwayat Transaksi BUMDesa');
+        $response->assertSee('Total Transaksi');
+        $response->assertSee('Daftar Riwayat Transaksi');
+    }
+
+    /**
+     * Bendahara Umum dapat mengedit transaksi dan jurnal umum otomatis tersinkronisasi.
+     */
+    public function test_bendahara_umum_can_update_transaction_and_sync_journal(): void
+    {
+        $pusat = UnitUsaha::where('kode_unit', 'PUSAT')->firstOrFail();
+        $beban512 = ChartOfAccount::where('kode_akun', '512')->firstOrFail();
+
+        $tx = Transaksi::create([
+            'id_unit' => $pusat->id_unit,
+            'id_user' => 1,
+            'tanggal' => '2026-02-10',
+            'jenis_transaksi' => 'keluar',
+            'kode_akun' => '512',
+            'nominal' => 200000,
+            'keterangan' => 'Biaya ATK Awal',
+            'status' => 'disetujui',
+            'data_tambahan' => [
+                'rekening_kas' => '111',
+                'no_bukti' => 'K-TEST-01',
+            ],
+        ]);
+
+        $jurnal = Jurnal::create([
+            'id_transaksi' => $tx->id_transaksi,
+            'tanggal' => $tx->tanggal,
+            'keterangan' => $tx->keterangan,
+        ]);
+
+        JurnalDetail::create([
+            'id_jurnal' => $jurnal->id_jurnal,
+            'kode_akun' => '512',
+            'debit' => 200000,
+            'kredit' => 0,
+        ]);
+        JurnalDetail::create([
+            'id_jurnal' => $jurnal->id_jurnal,
+            'kode_akun' => '111',
+            'debit' => 0,
+            'kredit' => 200000,
+        ]);
+
+        // Lakukan pembaruan (misal nominal diganti 350.000, keterangan diganti, rekening jadi 112)
+        $response = $this->put(route('transaksi.update', $tx->id_transaksi), [
+            'tanggal' => '2026-02-12',
+            'nominal' => 350000,
+            'keterangan' => 'Biaya ATK Diperbaiki & Diperbarui',
+            'kode_akun' => '512',
+            'jenis_transaksi' => 'keluar',
+            'rekening_kas' => '112',
+            'no_bukti' => 'K-TEST-REVISI',
+        ]);
+
+        $response->assertRedirect();
+
+        $this->assertDatabaseHas('transactions', [
+            'id_transaksi' => $tx->id_transaksi,
+            'nominal' => 350000,
+            'keterangan' => 'Biaya ATK Diperbaiki & Diperbarui',
+        ]);
+
+        $updatedJurnal = Jurnal::where('id_transaksi', $tx->id_transaksi)->firstOrFail();
+        $this->assertEquals(350000, $updatedJurnal->details->sum('debit'));
+        $this->assertEquals(350000, $updatedJurnal->details->sum('kredit'));
+        $this->assertTrue($updatedJurnal->details->contains('kode_akun', '112'));
+    }
+
+    /**
+     * Bendahara Umum dapat menghapus transaksi dan jurnal umum otomatis dibersihkan.
+     */
+    public function test_bendahara_umum_can_delete_transaction_and_remove_journal(): void
+    {
+        $pusat = UnitUsaha::where('kode_unit', 'PUSAT')->firstOrFail();
+
+        $tx = Transaksi::create([
+            'id_unit' => $pusat->id_unit,
+            'id_user' => 1,
+            'tanggal' => '2026-02-15',
+            'jenis_transaksi' => 'masuk',
+            'kode_akun' => '413',
+            'nominal' => 50000,
+            'keterangan' => 'Transaksi Salah Input Mau Dihapus',
+            'status' => 'disetujui',
+        ]);
+
+        $jurnal = Jurnal::create([
+            'id_transaksi' => $tx->id_transaksi,
+            'tanggal' => $tx->tanggal,
+            'keterangan' => $tx->keterangan,
+        ]);
+
+        JurnalDetail::create([
+            'id_jurnal' => $jurnal->id_jurnal,
+            'kode_akun' => '111',
+            'debit' => 50000,
+            'kredit' => 0,
+        ]);
+        JurnalDetail::create([
+            'id_jurnal' => $jurnal->id_jurnal,
+            'kode_akun' => '413',
+            'debit' => 0,
+            'kredit' => 50000,
+        ]);
+
+        $response = $this->delete(route('transaksi.destroy', $tx->id_transaksi));
+        $response->assertRedirect();
+
+        $this->assertDatabaseMissing('transactions', [
+            'id_transaksi' => $tx->id_transaksi,
+        ]);
+
+        $this->assertDatabaseMissing('journals', [
+            'id_transaksi' => $tx->id_transaksi,
+        ]);
     }
 
     /**

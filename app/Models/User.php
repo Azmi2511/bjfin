@@ -60,6 +60,21 @@ class User extends Authenticatable
         );
     }
 
+    /**
+     * Get human-readable job title / position name.
+     */
+    public function getJabatanAttribute(): string
+    {
+        return match ($this->role) {
+            'bendahara_umum' => 'Bendahara Umum',
+            'direktur' => 'Direktur BUMDesa',
+            'bendahara_unit' => 'Bendahara Unit Usaha',
+            'kepala_unit' => 'Kepala Unit Usaha',
+            'pengawas' => 'Badan Pengawas',
+            default => ucwords(str_replace('_', ' ', $this->role ?? 'Pengguna')),
+        };
+    }
+
     public function unit()
     {
         return $this->belongsTo(UnitUsaha::class, 'id_unit', 'id_unit');

@@ -14,6 +14,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Exception;
 
 class KonverterKecamatan
@@ -49,6 +50,50 @@ class KonverterKecamatan
     /**
      * Mengisi Master Template Resmi Pemerintah 18 Sheet dengan data dinamis tanpa mengubah format/warna asli.
      */
+    /**
+     * Petakan kode akun transaksi ke kode akun konsolidasi resmi template kecamatan.
+     */
+    protected function mapToConsolidatedCode(?string $rawCode, string $jenisTransaksi, ?string $kodeUnit = null): string
+    {
+        $code = trim($rawCode ?? '');
+        if (is_numeric($code) && strlen($code) === 3) {
+            return $code;
+        }
+
+        if ($jenisTransaksi === 'masuk') {
+            if (str_contains($code, 'USP')) {
+                return '414'; // Pendapatan dari Unit USP
+            }
+            if (str_contains($code, 'WF')) {
+                return '417'; // Pendapatan dari Unit Jasa / Wifi
+            }
+            if (str_contains($code, 'KBN')) {
+                return '415'; // Pendapatan dari Unit Pertanian / Kebun
+            }
+            return '411'; // Pendapatan operasional
+        } else {
+            if (str_contains($code, '51-USP')) {
+                return '521'; // Insentif USP
+            }
+            if (str_contains($code, '51-WF')) {
+                return '522'; // Insentif Pelayanan Jasa
+            }
+            if (str_contains($code, '51-KBN')) {
+                return '523'; // Insentif Pertanian
+            }
+            if (str_contains($code, '513') || str_contains($code, '510-WF')) {
+                return '525'; // Pajak & Adm Bank unit usaha
+            }
+            if (str_contains($code, 'USP') || str_contains($code, 'WF') || str_contains($code, 'KBN')) {
+                return '517'; // Pengeluaran untuk operasional unit
+            }
+            return '512'; // Operasional BUMDesa
+        }
+    }
+
+    /**
+     * Mengisi Master Template Resmi Pemerintah 18 Sheet dengan data dinamis tanpa mengubah format/warna asli.
+     */
     protected function fillOfficialTemplate(string $templatePath, int $tahun, int $bulan): Spreadsheet
     {
         $spreadsheet = IOFactory::load($templatePath);
@@ -64,12 +109,27 @@ class KonverterKecamatan
             ->setSubject("Laporan Pertanggungjawaban Keuangan Standar Pemerintah")
             ->setDescription("Format Resmi Laporan BUMDesa Kecamatan Bengkalis Standar Real Template (18 Sheet Lengkap) via BJFin");
 
-        // 1. KAS BUMDESA
+        // 0. Ambil Saldo Awal Riil dari Pembukuan
+        $saldoAwalKas = $this->accountingService->getStartingBalance('111', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalBank = $this->accountingService->getStartingBalance('112', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalModalUnit = $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalInv = $this->accountingService->getStartingBalance('117', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalAkPeny = $this->accountingService->getStartingBalance('118', $tahun, $bulan > 0 ? $bulan : null);
+
+        $saldoAwalPades = $this->accountingService->getStartingBalance('214', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalModalDesa = $this->accountingService->getStartingBalance('311', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalCadModal = $this->accountingService->getStartingBalance('313', $tahun, $bulan > 0 ? $bulan : null);
+        $saldoAwalAkumLaba = $this->accountingService->getStartingBalance('315', $tahun, $bulan > 0 ? $bulan : null);
+
+        // 1. KAS BUMDESA (Buku Kas Umum Konsolidasi)
+        $lastTxRow = 23;
+        $totalKasRow = 24;
+
         if ($sheetKas = $spreadsheet->getSheetByName('KAS BUMDESA')) {
             $sheetKas->setCellValue('C7', ($bulan > 0) ? ": {$bulanUpper} {$tahun}" : ": TAHUNAN {$tahun}");
-            $sheetKas->setCellValue('E33', "Kuala Alam, {$lastDay} {$bulanText} {$tahun}");
+            $sheetKas->setCellValue('G10', $saldoAwalKas);
 
-            // Ambil seluruh transaksi yang disetujui untuk periode terkait (konsolidasi BUMDesa)
+            // Ambil seluruh transaksi yang disetujui untuk periode terkait
             $query = Transaksi::whereYear('tanggal', $tahun)->where('status', 'disetujui');
             if ($bulan > 0) {
                 $query->whereMonth('tanggal', $bulan);
@@ -89,7 +149,7 @@ class KonverterKecamatan
                         $keluar = $tx->jenis_transaksi === 'keluar' ? (float) $tx->nominal : null;
                         $meta = $tx->data_tambahan ?? [];
                         $noBukti = $meta['no_bukti'] ?? ($tx->jenis_transaksi === 'masuk' ? 'M-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT) : 'K-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT));
-                        $kodeAkun = $tx->kode_akun ?? ($tx->jenis_transaksi === 'masuk' ? '411' : '512');
+                        $kodeAkun = $this->mapToConsolidatedCode($tx->kode_akun ?? '', $tx->jenis_transaksi, $tx->unit?->kode_unit);
 
                         $sheetKas->setCellValue('A' . $r, $tx->tanggal->format('Y-m-d'));
                         $sheetKas->setCellValue('B' . $r, $tx->keterangan);
@@ -109,6 +169,11 @@ class KonverterKecamatan
                         $sheetKas->setCellValue('G' . $r, "=G" . ($r - 1) . "+E{$r}-F{$r}");
                     }
                 }
+                $lastTxRow = 23;
+                $totalKasRow = 24;
+                $sheetKas->setCellValue('E' . $totalKasRow, "=SUM(E11:E{$lastTxRow})");
+                $sheetKas->setCellValue('F' . $totalKasRow, "=SUM(F11:F{$lastTxRow})");
+                $sheetKas->setCellValue('G' . $totalKasRow, "=G10+E{$totalKasRow}-F{$totalKasRow}");
             } else {
                 $extraRows = $count - $maxTemplateRows;
                 $sheetKas->insertNewRowBefore(24, $extraRows);
@@ -119,7 +184,7 @@ class KonverterKecamatan
                     $keluar = $tx->jenis_transaksi === 'keluar' ? (float) $tx->nominal : null;
                     $meta = $tx->data_tambahan ?? [];
                     $noBukti = $meta['no_bukti'] ?? ($tx->jenis_transaksi === 'masuk' ? 'M-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT) : 'K-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT));
-                    $kodeAkun = $tx->kode_akun ?? ($tx->jenis_transaksi === 'masuk' ? '411' : '512');
+                    $kodeAkun = $this->mapToConsolidatedCode($tx->kode_akun ?? '', $tx->jenis_transaksi, $tx->unit?->kode_unit);
 
                     $sheetKas->setCellValue('A' . $r, $tx->tanggal->format('Y-m-d'));
                     $sheetKas->setCellValue('B' . $r, $tx->keterangan);
@@ -129,24 +194,84 @@ class KonverterKecamatan
                     $sheetKas->setCellValue('F' . $r, $keluar);
                     $sheetKas->setCellValue('G' . $r, "=G" . ($r - 1) . "+E{$r}-F{$r}");
                 }
-                $totalRow = 24 + $extraRows;
-                $sheetKas->setCellValue('E' . $totalRow, "=SUM(E10:E" . ($totalRow - 1) . ")");
-                $sheetKas->setCellValue('F' . $totalRow, "=SUM(F10:F" . ($totalRow - 1) . ")");
-                $sheetKas->setCellValue('G' . $totalRow, "=G10+E{$totalRow}-F{$totalRow}");
+                $lastTxRow = 11 + $count - 1;
+                $totalKasRow = 24 + $extraRows;
+                $sheetKas->setCellValue('E' . $totalKasRow, "=SUM(E11:E{$lastTxRow})");
+                $sheetKas->setCellValue('F' . $totalKasRow, "=SUM(F11:F{$lastTxRow})");
+                $sheetKas->setCellValue('G' . $totalKasRow, "=G10+E{$totalKasRow}-F{$totalKasRow}");
             }
+
+            $ttdRow = $totalKasRow + 9;
+            $sheetKas->setCellValue('E' . $ttdRow, "Kuala Alam, {$lastDay} {$bulanText} {$tahun}");
         }
 
-        // 2. LKN I
-        if ($sheetLkn = $spreadsheet->getSheetByName('LKN I')) {
-            $sheetLkn->setCellValue('B3', "Tahun {$tahun}");
-        }
-
-        // 3. DUMDUKBUMDESA
+        // 2. DUMDUKBUMDESA (Daftar Uang Masuk dan Keluar per Akun)
         if ($sheetDumduk = $spreadsheet->getSheetByName('DUMDUKBUMDESA')) {
             $sheetDumduk->setCellValue('B4', ($bulan > 0) ? ": {$bulanUpper} {$tahun}" : ": TAHUNAN {$tahun}");
+
+            // Perbarui rumus SUMIF penerimaan secara diagonal
+            for ($colIdx = 3; $colIdx <= 22; $colIdx++) {
+                $r = 9 + ($colIdx - 3);
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $sheetDumduk->setCellValue($col . $r, "=SUMIF('KAS BUMDESA'!\$D\$11:\$D\${$lastTxRow}, {$col}\$8, 'KAS BUMDESA'!\$E\$11:\$E\${$lastTxRow})");
+                $sheetDumduk->setCellValue('W' . $r, "=SUM(C{$r}:V{$r})");
+            }
+            for ($colIdx = 3; $colIdx <= 22; $colIdx++) {
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $sheetDumduk->setCellValue($col . '30', "=SUM({$col}9:{$col}28)");
+            }
+            $sheetDumduk->setCellValue('W30', "=SUM(C30:V30)");
+            $sheetDumduk->setCellValue('W32', "='KAS BUMDESA'!E{$totalKasRow}");
+
+            // Perbarui rumus SUMIF pengeluaran secara diagonal
+            for ($colIdx = 3; $colIdx <= 26; $colIdx++) {
+                $r = 42 + ($colIdx - 3);
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $sheetDumduk->setCellValue($col . $r, "=SUMIF('KAS BUMDESA'!\$D\$11:\$D\${$lastTxRow}, {$col}\$41, 'KAS BUMDESA'!\$F\$11:\$F\${$lastTxRow})");
+                $sheetDumduk->setCellValue('AA' . $r, "=SUM(C{$r}:Z{$r})");
+            }
+            for ($colIdx = 3; $colIdx <= 26; $colIdx++) {
+                $col = Coordinate::stringFromColumnIndex($colIdx);
+                $sheetDumduk->setCellValue($col . '66', "=SUM({$col}42:{$col}65)");
+            }
+            $sheetDumduk->setCellValue('AA66', "=SUM(C66:Z66)");
         }
 
-        // 4. LABARUGI
+        // 3. LKN I (Neraca Saldo / Trial Balance Konsolidasi)
+        if ($sheetLkn = $spreadsheet->getSheetByName('LKN I')) {
+            $sheetLkn->setCellValue('B3', "Tahun {$tahun}");
+
+            // Set Saldo Awal Dinamis
+            $sheetLkn->setCellValue('D9', $saldoAwalKas);
+            $sheetLkn->setCellValue('D10', $saldoAwalBank);
+            $sheetLkn->setCellValue('D11', $saldoAwalModalUnit);
+            $sheetLkn->setCellValue('D12', $saldoAwalInv);
+            $sheetLkn->setCellValue('D13', $saldoAwalAkPeny);
+
+            $sheetLkn->setCellValue('E17', $saldoAwalPades);
+            $sheetLkn->setCellValue('E23', $saldoAwalModalDesa);
+            $sheetLkn->setCellValue('E25', $saldoAwalCadModal);
+            $sheetLkn->setCellValue('E27', $saldoAwalAkumLaba);
+
+            // Mutasi Kas sinkron dengan DUMDUK
+            $sheetLkn->setCellValue('F9', "=IF(B9=DUMDUKBUMDESA!W8,DUMDUKBUMDESA!W30,0)");
+            $sheetLkn->setCellValue('G9', "=IF(B9=DUMDUKBUMDESA!AA41,DUMDUKBUMDESA!AA66,0)");
+            $sheetLkn->setCellValue('H9', "=D9+F9-G9");
+        }
+
+        // 4. PERSENTASE PEMB PENDAPATAN 1 (Pembagian Jasa Unit)
+        if ($sheetP1 = $spreadsheet->getSheetByName('PERSENTASE PEMB PENDAPATAN 1')) {
+            $uspIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 2)['total_pendapatan'] ?? 0;
+            $wifiIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 3)['total_pendapatan'] ?? 0;
+            $kebunIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 4)['total_pendapatan'] ?? 0;
+
+            $sheetP1->setCellValue('B7', $uspIncome);
+            $sheetP1->setCellValue('E7', $wifiIncome);
+            $sheetP1->setCellValue('I7', 0);
+            $sheetP1->setCellValue('L7', $kebunIncome);
+        }
+
+        // 5. LABARUGI (Laporan Laba Rugi SAK ETAP)
         if ($sheetLr = $spreadsheet->getSheetByName('LABARUGI')) {
             if ($bulan > 0) {
                 $sheetLr->setCellValue('F13', "Bulanan (Periode : 1 s/d {$lastDay} {$bulanText} {$tahun})");
@@ -157,7 +282,7 @@ class KonverterKecamatan
             }
         }
 
-        // 5. COVER
+        // 6. COVER
         if ($sheetCover = $spreadsheet->getSheetByName('COVER')) {
             $sheetCover->setCellValue('B14', 'LAPORAN KEUANGAN BUMDESA KUALA ALAM BANDAR JAYA');
             $sheetCover->setCellValue('B15', 'DESA KUALA ALAM');
@@ -166,7 +291,7 @@ class KonverterKecamatan
             $sheetCover->setCellValue('B18', 'KABUPATEN BENGKALIS');
         }
 
-        // 6. AMPRAH
+        // 7. AMPRAH
         if ($sheetAmprah = $spreadsheet->getSheetByName('AMPRAH')) {
             $sheetAmprah->setCellValue('A3', 'BUMDesa KUALA ALAM (BJFin)');
             $sheetAmprah->setCellValue('A4', ($bulan > 0) ? "{$bulanUpper} {$tahun}" : "TAHUN {$tahun}");
@@ -176,7 +301,7 @@ class KonverterKecamatan
             }
         }
 
-        // 7. AMPRAH USP
+        // 8. AMPRAH USP
         if ($sheetAmprahUsp = $spreadsheet->getSheetByName('AMPRAH USP')) {
             $sheetAmprahUsp->setCellValue('A4', ($bulan > 0) ? "{$bulanUpper} {$tahun}" : "TAHUN {$tahun}");
             $sheetAmprahUsp->setCellValue('D18', "Kuala Alam, {$lastDay} {$bulanText} {$tahun}");
@@ -185,15 +310,26 @@ class KonverterKecamatan
             }
         }
 
-        // 8. Neraca (Perbaiki referensi tanda tangan)
+        // 9. Neraca (Laporan Posisi Keuangan Aktiva vs Passiva)
         if ($sheetNeraca = $spreadsheet->getSheetByName('Neraca')) {
+            $sheetNeraca->setCellValue('K7', "='LKN I'!H9");
+            $sheetNeraca->setCellValue('K8', "='LKN I'!H10");
+            $sheetNeraca->setCellValue('K9', "='LKN I'!H11");
+            $sheetNeraca->setCellValue('K10', "='LKN I'!H12");
+            $sheetNeraca->setCellValue('K11', "='LKN I'!H13");
+            $sheetNeraca->setCellValue('K12', "=SUM(K7:K11)");
+
             $sheetNeraca->setCellValue('K30', 'Dibuat Oleh');
             $sheetNeraca->setCellValue('B34', "='KAS BUMDESA'!B39");
             $sheetNeraca->setCellValue('K34', "='KAS BUMDESA'!F39");
         }
 
-        // 9. MODAL KE UNIT USAHA (Perbaiki referensi tanda tangan)
+        // 10. MODAL KE UNIT USAHA
         if ($sheetModalUnit = $spreadsheet->getSheetByName('MODAL KE UNIT USAHA')) {
+            $sheetModalUnit->setCellValue('D10', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 2));
+            $sheetModalUnit->setCellValue('D13', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 3));
+            $sheetModalUnit->setCellValue('D16', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 4));
+
             $sheetModalUnit->setCellValue('B41', "='KAS BUMDESA'!B34");
             $sheetModalUnit->setCellValue('G41', "='KAS BUMDESA'!F34");
             $sheetModalUnit->setCellValue('B46', "='KAS BUMDESA'!B39");
@@ -335,7 +471,7 @@ class KonverterKecamatan
         $this->applyHeaderStyle($sheet, 'A9:G9');
 
         // Saldo Bulan Lalu (Kas Tunai + Bank Awal)
-        $saldoAwalKas = 412000;
+        $saldoAwalKas = $this->accountingService->getStartingBalance('111', $tahun, $bulan > 0 ? $bulan : null);
         $sheet->setCellValue('B10', 'SALDO BULAN LALU');
         $sheet->setCellValue('G10', $saldoAwalKas);
         $sheet->getStyle('B10:G10')->getFont()->setBold(true);
@@ -367,7 +503,7 @@ class KonverterKecamatan
 
             $meta = $tx->data_tambahan ?? [];
             $noBukti = $meta['no_bukti'] ?? ($tx->jenis_transaksi === 'masuk' ? 'M-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT) : 'K-' . str_pad($tx->id_transaksi, 3, '0', STR_PAD_LEFT));
-            $kodeAkun = $tx->kode_akun ?? ($tx->jenis_transaksi === 'masuk' ? '411' : '512');
+            $kodeAkun = $this->mapToConsolidatedCode($tx->kode_akun ?? '', $tx->jenis_transaksi, $tx->unit?->kode_unit);
 
             $sheet->setCellValue('A' . $row, $tx->tanggal->format('Y-m-d'));
             $sheet->setCellValue('B' . $row, $tx->keterangan);
@@ -755,8 +891,9 @@ class KonverterKecamatan
         foreach ($standardAccounts as $item) {
             $code = $item[0];
             $name = $item[1];
-            $saldoAwalD = $item[4];
-            $saldoAwalK = $item[5];
+            $rawSaldoAwal = $this->accountingService->getStartingBalance($code, $tahun, $bulan > 0 ? $bulan : null);
+            $saldoAwalD = ($item[3] === 'Debit') ? max(0, $rawSaldoAwal) : 0;
+            $saldoAwalK = ($item[3] === 'Kredit') ? max(0, $rawSaldoAwal) : 0;
 
             // Cari mutasi dari transaksi riil
             $qMutasiD = JurnalDetail::where('kode_akun', $code)
@@ -1147,11 +1284,11 @@ class KonverterKecamatan
         $sheet->getStyle('B6:C6')->getFont()->setBold(true);
 
         $aktiva = [
-            ['111', 'Kas', 412000],
-            ['112', 'Bank', 13475874],
-            ['113', 'Modal Usaha Ke Unit Usaha', 1153609819],
-            ['117', 'Inventaris', 5380000],
-            ['118', 'Ak. Penyusutan', 0],
+            ['111', 'Kas', "='LKN I'!H9"],
+            ['112', 'Bank', "='LKN I'!H10"],
+            ['113', 'Modal Usaha Ke Unit Usaha', "='LKN I'!H11"],
+            ['117', 'Inventaris', "='LKN I'!H12"],
+            ['118', 'Ak. Penyusutan', "='LKN I'!H13"],
         ];
 
         $r = 7;
@@ -1181,11 +1318,11 @@ class KonverterKecamatan
         $r++;
 
         $hutang = [
-            ['212', 'Hutang pihak lain', 0],
-            ['213', 'Titipan', 0],
-            ['214', 'PADes', 6152000],
-            ['215', 'Utang Usaha', 0],
-            ['216', 'Utang Pajak', 0],
+            ['212', 'Hutang pihak lain', "='LKN I'!I15"],
+            ['213', 'Titipan', "='LKN I'!I16"],
+            ['214', 'PADes', "='LKN I'!I17"],
+            ['215', 'Utang Usaha', "='LKN I'!I18"],
+            ['216', 'Utang Pajak', "='LKN I'!I19"],
         ];
 
         $hutangStart = $r;
@@ -1204,10 +1341,10 @@ class KonverterKecamatan
         $r++;
 
         $modal = [
-            ['311', 'Penyertaan Modal', 1178206819],
-            ['312', 'Modal Dari Pihak Lain', 0],
-            ['313', 'Modal dari cad. Pengemb. Usaha unit', 11169000],
-            ['314', 'Modal dari laba / SHU Berjalan', -16498126],
+            ['311', 'Penyertaan Modal', "='LKN I'!I23"],
+            ['312', 'Modal Dari Pihak Lain', "='LKN I'!I24"],
+            ['313', 'Modal dari cad. Pengemb. Usaha unit', "='LKN I'!I25"],
+            ['314', 'Modal dari laba / SHU Berjalan', "='LKN I'!I26+LABARUGI!N42"],
         ];
 
         $modalStart = $r;

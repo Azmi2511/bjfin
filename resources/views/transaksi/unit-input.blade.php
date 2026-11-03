@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Pencatatan Unit Usaha - BJFin BUMDesa')
+@section('title', __('Pencatatan Unit Usaha - BJFin BUMDesa'))
 
-@section('header_title', 'Pencatatan Transaksi Unit Lapangan')
+@section('header_title', __('Pencatatan Transaksi Unit Lapangan'))
 
 @section('content')
 
@@ -18,13 +18,13 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h2 class="text-lg font-extrabold tracking-tight">Pencatatan Transaksi Unit Usaha</h2>
+                        <h2 class="text-lg font-extrabold tracking-tight">{{ __('Pencatatan Transaksi Unit Usaha') }}</h2>
                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold shadow-xs">
-                            {{ $selectedUnit->nama_unit }} ({{ $selectedUnit->kode_unit }})
+                            {{ $selectedUnit->nama_unit }}
                         </span>
                     </div>
                     <p class="text-xs text-red-100 font-medium">
-                        Pencatatan transaksi penerimaan dan pengeluaran unit usaha BUMDesa secara mudah dan otomatis.
+                        {{ __('Pencatatan transaksi penerimaan dan pengeluaran unit usaha BUMDesa secara mudah dan otomatis.') }}
                     </p>
                 </div>
             </div>
@@ -49,13 +49,13 @@
                 <i data-lucide="smartphone" class="w-4 h-4"></i>
             </div>
             <div>
-                <p class="text-xs font-bold text-amber-900">Pencatatan Operasional Unit Ditangani via Aplikasi Mobile</p>
-                <p class="text-[11px] text-amber-700">Pengelola unit usaha (WiFi, USP, Pasar) mencatat transaksi langsung dari aplikasi smartphone. Halaman ini hanya untuk keperluan penyesuaian khusus.</p>
+                <p class="text-xs font-bold text-amber-900">{{ __('Pencatatan Operasional Unit Ditangani via Aplikasi Mobile') }}</p>
+                <p class="text-[11px] text-amber-700">{{ __('Pengelola unit usaha (WiFi, USP, Pasar) mencatat transaksi langsung dari aplikasi smartphone. Halaman ini hanya untuk keperluan penyesuaian khusus.') }}</p>
             </div>
         </div>
         <a href="{{ route('transaksi.umum-input') }}" class="shrink-0 px-3 py-1.5 rounded-lg bg-[#C62828] hover:bg-[#9A1B1B] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-xs">
             <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            <span>Buka Kas Pusat</span>
+            <span>{{ __('Buka Kas Pusat') }}</span>
         </a>
     </div>
 
@@ -154,11 +154,11 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Angsuran Pokok (Rp)</label>
+                            <label class="block font-semibold text-slate-700 mb-1">Angsuran Pokok</label>
                             <input type="number" name="angsuran_pokok" x-model.number="usp.pokok" @input="calcUspTotal()" required class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono font-bold focus:ring-[#C62828] focus:border-[#C62828]">
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Nominal Bunga/Jasa (Rp)</label>
+                            <label class="block font-semibold text-slate-700 mb-1">Nominal Bunga atau Jasa</label>
                             <input type="number" name="nominal_bunga" x-model.number="usp.bunga" @input="calcUspTotal()" required class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono font-bold focus:ring-[#C62828] focus:border-[#C62828]">
                         </div>
                         <div>
@@ -183,11 +183,11 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Jumlah Panen (Buah/Kg)</label>
+                            <label class="block font-semibold text-slate-700 mb-1">Jumlah Panen</label>
                             <input type="number" name="jumlah_buah" x-model.number="kebun.jumlah" @input="calcKebunTotal()" required class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono font-bold focus:ring-[#C62828] focus:border-[#C62828]">
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-700 mb-1">Harga Satuan (Rp)</label>
+                            <label class="block font-semibold text-slate-700 mb-1">Harga Satuan</label>
                             <input type="number" name="harga_satuan" x-model.number="kebun.harga" @input="calcKebunTotal()" required class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono font-bold focus:ring-[#C62828] focus:border-[#C62828]">
                         </div>
                         <div>
@@ -207,12 +207,12 @@
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Jenis Kas *</label>
                         <select name="jenis_transaksi" class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-bold focus:ring-[#C62828] focus:border-[#C62828]">
-                            <option value="masuk" selected>Penerimaan (Kas Masuk)</option>
-                            <option value="keluar">Pengeluaran (Kas Keluar)</option>
+                            <option value="masuk" selected>Penerimaan Kas</option>
+                            <option value="keluar">Pengeluaran Kas</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Pilih Akun Rekening (COA)</label>
+                        <label class="block font-semibold text-slate-700 mb-1">Pilih Akun Rekening</label>
                         <select name="kode_akun" class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs focus:ring-[#C62828] focus:border-[#C62828]">
                             <option value="">-- Otomatis Sesuai Unit --</option>
                             @foreach($accounts as $acc)
@@ -242,7 +242,7 @@
 
                 <!-- Upload Bukti Fisik / Receipt Foto -->
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Upload Bukti Foto / Nota Fisik (Opsional)</label>
+                    <label class="block font-semibold text-slate-700 mb-1">Foto Bukti Nota (Opsional)</label>
                     <input type="file" name="bukti_foto" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#FFEBEE] file:text-[#C62828] hover:file:bg-red-100 cursor-pointer">
                 </div>
 
@@ -250,7 +250,7 @@
                 <div class="pt-2">
                     <button type="submit" class="w-full py-3 bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center gap-2">
                         <i data-lucide="send" class="w-4 h-4"></i>
-                        <span>Simpan & Kirim ke Antrean Validasi Bendahara Umum</span>
+                        <span>Simpan dan Kirim ke Validasi Bendahara</span>
                     </button>
                 </div>
 
@@ -290,11 +290,11 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Biaya Standar (Rp)</label>
+                        <label class="block font-semibold text-slate-700 mb-1">Biaya Standar</label>
                         <input type="number" name="nominal_standar" placeholder="168000" class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono">
                     </div>
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Biaya Tambahan (Rp)</label>
+                        <label class="block font-semibold text-slate-700 mb-1">Biaya Tambahan</label>
                         <input type="number" name="nominal_tambahan" placeholder="7000" class="w-full border border-[#E5E0D8] rounded-xl p-2.5 text-xs font-mono">
                     </div>
                 </div>

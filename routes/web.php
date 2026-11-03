@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\ValidationController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\TransaksiController;
+use App\Http\Controllers\Web\LanguageController;
 
 /*
 |--------------------------------------------------------------------------
@@ -45,6 +46,12 @@ Route::middleware('auth')->group(function () {
         // Pencatatan Kas Pusat & Memorial (Bendahara Umum)
         Route::get('umum-input', [TransaksiController::class, 'umumInput'])->name('umum-input');
         Route::post('umum-store', [TransaksiController::class, 'storeUmumTransaction'])->name('umum-store');
+
+        // Kelola Riwayat Transaksi Seluruh BUMDesa (CRUD)
+        Route::get('riwayat', [TransaksiController::class, 'riwayatIndex'])->name('riwayat');
+        Route::get('{id}', [TransaksiController::class, 'showTransaction'])->name('show');
+        Route::put('{id}', [TransaksiController::class, 'updateTransaction'])->name('update');
+        Route::delete('{id}', [TransaksiController::class, 'destroyTransaction'])->name('destroy');
     });
 
     // 5. User Profile & 2FA Management
@@ -53,11 +60,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Diagnostic error testing routes
-Route::get('/test-error-500', function () { abort(500); });
-Route::get('/test-error-403', function () { abort(403); });
-Route::get('/test-error-401', function () { abort(401); });
-Route::get('/test-error-419', function () { abort(419); });
-Route::get('/test-error-429', function () { abort(429); });
+// Pengalih Bahasa Aplikasi (Bebas diakses pengguna masuk maupun tamu)
+Route::match(['get', 'post'], '/locale/{locale}', [LanguageController::class, 'switchLocale'])->name('locale.switch');
 
 require __DIR__.'/auth.php';
+

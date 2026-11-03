@@ -44,6 +44,10 @@
     "scripts": {
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump"
+        ],
+
+        "dev": [
+            "php artisan serve"
         ]
     },
     "extra": {

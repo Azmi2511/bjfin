@@ -65,7 +65,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Alamat email / nama pengguna atau kata sandi tidak cocok dengan data pembukuan.',
+                'email' => trans('auth.failed'),
             ]);
         }
 

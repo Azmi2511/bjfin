@@ -12,6 +12,93 @@ use Illuminate\Support\Facades\DB;
 class AccountingService
 {
     /**
+     * Ambil Saldo Awal Akun sebelum periode tertentu secara presisi.
+     */
+    public function getStartingBalance(string $kodeAkun, int $tahun, ?int $bulan = null, ?int $unitId = null): float
+    {
+        $startDate = ($bulan !== null && $bulan > 0)
+            ? sprintf('%04d-%02d-01', $tahun, $bulan)
+            : sprintf('%04d-01-01', $tahun);
+
+        $coa = ChartOfAccount::where('kode_akun', $kodeAkun)->first();
+        $isDebitNormal = $coa ? ($coa->tipe_saldo_normal === 'Debit') : true;
+
+        $query = JurnalDetail::where('kode_akun', $kodeAkun)
+            ->whereHas('journal', function ($q) use ($startDate, $unitId) {
+                if ($unitId !== null) {
+                    if ($unitId === 1) {
+                        $q->where(function ($sub) use ($startDate) {
+                            $sub->where(function ($tq) use ($startDate) {
+                                $tq->where('tanggal', '<', $startDate)
+                                    ->whereHas('transaction', function ($tx) {
+                                        $tx->where('id_unit', 1);
+                                    });
+                            })->orWhere(function ($openQ) use ($startDate) {
+                                $openQ->whereNull('id_transaksi')
+                                    ->where('tanggal', '<=', $startDate);
+                            });
+                        });
+                    } else {
+                        $q->where('tanggal', '<', $startDate)
+                            ->whereHas('transaction', function ($tq) use ($unitId) {
+                                $tq->where('id_unit', $unitId);
+                            });
+                    }
+                } else {
+                    $q->where(function ($sub) use ($startDate) {
+                        $sub->where('tanggal', '<', $startDate)
+                            ->orWhere(function ($openQ) use ($startDate) {
+                                $openQ->whereNull('id_transaksi')
+                                    ->where('tanggal', '<=', $startDate);
+                            });
+                    });
+                }
+            });
+
+        $debit = (float) (clone $query)->sum('debit');
+        $kredit = (float) (clone $query)->sum('kredit');
+
+        return $isDebitNormal ? ($debit - $kredit) : ($kredit - $debit);
+    }
+
+    /**
+     * Ambil Saldo Awal Kas Tunai BUMDesa / Unit Usaha.
+     */
+    public function getStartingCashBalance(int $tahun, ?int $bulan = null, ?int $unitId = null): float
+    {
+        if ($unitId !== null) {
+            $unit = UnitUsaha::find($unitId);
+            $kodeKas = match ($unit?->kode_unit) {
+                'WIFI' => '11-WF',
+                'USP' => '11-USP',
+                'KEBUN' => '11-KBN',
+                default => '111',
+            };
+            return $this->getStartingBalance($kodeKas, $tahun, $bulan, $unitId);
+        }
+
+        return $this->getStartingBalance('111', $tahun, $bulan);
+    }
+
+    /**
+     * Ambil Saldo Awal Rekening Bank BUMDesa / Unit Usaha.
+     */
+    public function getStartingBankBalance(int $tahun, ?int $bulan = null, ?int $unitId = null): float
+    {
+        if ($unitId !== null) {
+            $unit = UnitUsaha::find($unitId);
+            $kodeBank = match ($unit?->kode_unit) {
+                'WIFI' => '12-WF',
+                'USP' => '12-USP',
+                'KEBUN' => null,
+                default => '112',
+            };
+            return $kodeBank ? $this->getStartingBalance($kodeBank, $tahun, $bulan, $unitId) : 0.0;
+        }
+
+        return $this->getStartingBalance('112', $tahun, $bulan);
+    }
+    /**
      * Generate General Journal (Jurnal Umum) for a specific period and unit.
      */
     public function getGeneralJournal(int $tahun, ?int $bulan = null, ?int $unitId = null): Collection

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ValidationController;
 use App\Http\Controllers\Api\AccountingController;
 use App\Http\Controllers\Api\ApprovalController;
 use App\Http\Controllers\Api\ExportKecamatanController;
+use App\Http\Controllers\Api\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,6 +32,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('master')->group(function () {
         Route::get('/units', [MasterController::class, 'units']);
         Route::get('/accounts', [MasterController::class, 'accounts']);
+        Route::get('/form-data', [MasterController::class, 'formData']);
+        Route::post('/entries', [MasterController::class, 'storeEntry']);
         Route::get('/dashboard', [MasterController::class, 'summaryDashboard']);
     });
 
@@ -63,4 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}/verify', [ApprovalController::class, 'verify']);
         Route::get('/export-kecamatan', [ExportKecamatanController::class, 'export']);
     });
+
+    // Notifications (Real-time Transaction Status & System Alerts)
+    Route::get('/notifications', [NotificationController::class, 'index']);
 });

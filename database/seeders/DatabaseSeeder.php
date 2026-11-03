@@ -99,6 +99,17 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password123'),
         ]);
 
+        // 2a. Seed Akun Stress Test
+        foreach (range(1, 100) as $number) {
+            $sequence = str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+
+            User::create([
+                'nama' => 'Stress Test '.$sequence,
+                'email' => 'stress'.$sequence.'@example.com',
+                'password' => Hash::make('password123'),
+            ]);
+        }
+
         // 3. Seed Bagan Akun Standar Resmi (Chart of Accounts)
         $accounts = [
             // PUSAT / BUMDESA KONSOLIDASI (Sesuai Standar Pemerintah & SAK ETAP Bengkalis)
@@ -200,7 +211,7 @@ class DatabaseSeeder extends Seeder
             ['214', 0, 3002000],             // PADes (Kewajiban)
             ['311', 0, 1121206819],          // Penyertaan Modal Desa (Ekuitas)
             ['313', 0, 11169000],            // Cad. Pengemb. Usaha (Ekuitas)
-            ['315', 0, -3002000],            // Akum. Laba
+            ['315', 0, -19496126],            // Akumulasi Laba/Rugi Saldo Awal (Penyeimbang Neraca SAK ETAP)
         ];
 
         foreach ($openingEntries as $entry) {
@@ -308,5 +319,8 @@ class DatabaseSeeder extends Seeder
             'approved_by' => $direktur->id,
             'signature_hash' => hash('sha256', 'BJFIN-SAK-ETAP-2024-12-DIREKTUR'),
         ]);
+
+        // 7. Seed Master Entri Unit Resmi (Pelanggan Wifi, Pemanfaat USP, Komoditas Kebun)
+        $this->call(MasterEntriUnitSeeder::class);
     }
 }

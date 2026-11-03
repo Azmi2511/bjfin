@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-[#FAF8F5]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-[#FAF8F5]">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Autentikasi BJFin - BUMDesa Kuala Alam</title>
+    <title>Login BJFin - BUMDesa Kuala Alam</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

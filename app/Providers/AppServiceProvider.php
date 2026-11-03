@@ -21,17 +21,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Share pending validation count with all views for Sidebar badge
+        // Share pending validation count and recent notifications with all views
         View::composer('*', function ($view) {
             if (!app()->runningInConsole() && \Illuminate\Support\Facades\Schema::hasTable('transaksis')) {
                 try {
                     $pendingValidationCount = Transaksi::where('status', 'menunggu')->count();
+                    $recentPendingTransactions = Transaksi::with('unitUsaha')
+                        ->where('status', 'menunggu')
+                        ->latest('tanggal')
+                        ->latest('id_transaksi')
+                        ->take(5)
+                        ->get();
+
                     $view->with('pendingValidationCount', $pendingValidationCount);
+                    $view->with('recentPendingTransactions', $recentPendingTransactions);
                 } catch (\Throwable $e) {
                     $view->with('pendingValidationCount', 0);
+                    $view->with('recentPendingTransactions', collect());
                 }
             } else {
                 $view->with('pendingValidationCount', 0);
+                $view->with('recentPendingTransactions', collect());
             }
         });
     }

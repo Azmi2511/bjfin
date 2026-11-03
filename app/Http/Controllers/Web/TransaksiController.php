@@ -12,6 +12,7 @@ use App\Models\UnitUsaha;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RealRashid\SweetAlert\Facades\Alert;
 
 class TransaksiController extends Controller
@@ -480,9 +481,207 @@ class TransaksiController extends Controller
             ]);
         }
 
-        Alert::success('Transaksi Kas Pusat Dibukukan', 'Transaksi sebesar Rp ' . number_format($tx->nominal, 0, ',', '.') . ' berhasil dicatat dan dibukukan ke 18 Sheet Laporan!');
+        Alert::success(__('Transaksi Kas Pusat Dibukukan'), __('Transaksi sebesar Rp :nominal berhasil dicatat dan dibukukan ke Laporan Keuangan.', ['nominal' => number_format($tx->nominal, 0, ',', '.')]));
 
         return redirect()->route('transaksi.umum-input')
-            ->with('success', 'Transaksi BUMDesa Pusat berhasil dicatat dan langsung dibukukan ke Jurnal Umum & Laporan 18 Sheet!');
+            ->with('success', __('Transaksi BUMDesa Pusat berhasil dicatat dan langsung dibukukan ke Jurnal Umum dan Laporan Keuangan.'));
+    }
+
+    /**
+     * Tampilan Kelola Riwayat Transaksi Seluruh BUMDesa (Otoritas Bendahara Umum).
+     */
+    public function riwayatIndex(Request $request)
+    {
+        $query = Transaksi::with(['unit', 'coa', 'user', 'journal.details.coa'])
+            ->orderBy('tanggal', 'desc')
+            ->orderBy('id_transaksi', 'desc');
+
+        if ($request->filled('search')) {
+            $search = trim($request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('keterangan', 'like', "%{$search}%")
+                    ->orWhere('kode_akun', 'like', "%{$search}%")
+                    ->orWhereJsonContains('data_tambahan->no_bukti', $search)
+                    ->orWhereJsonContains('data_tambahan->nama_customer', $search)
+                    ->orWhereJsonContains('data_tambahan->nama_pemanfaat', $search);
+            });
+        }
+
+        if ($request->filled('id_unit')) {
+            $query->where('id_unit', $request->input('id_unit'));
+        }
+
+        if ($request->filled('jenis_transaksi')) {
+            $query->where('jenis_transaksi', $request->input('jenis_transaksi'));
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('tahun')) {
+            $query->whereYear('tanggal', $request->input('tahun'));
+        }
+
+        if ($request->filled('bulan')) {
+            $query->whereMonth('tanggal', $request->input('bulan'));
+        }
+
+        $cloneForSummary = clone $query;
+        $totalMasuk = (float) (clone $cloneForSummary)->where('jenis_transaksi', 'masuk')->where('status', 'disetujui')->sum('nominal');
+        $totalKeluar = (float) (clone $cloneForSummary)->where('jenis_transaksi', 'keluar')->where('status', 'disetujui')->sum('nominal');
+        $totalCount = (clone $cloneForSummary)->count();
+
+        $transactions = $query->paginate(20)->withQueryString();
+
+        $units = UnitUsaha::orderBy('id_unit', 'asc')->get();
+        $accounts = ChartOfAccount::orderBy('kode_akun', 'asc')->get();
+
+        return view('transaksi.riwayat', compact('transactions', 'units', 'accounts', 'totalMasuk', 'totalKeluar', 'totalCount'));
+    }
+
+    /**
+     * Ambil data transaksi spesifik dalam format JSON untuk modal detail/edit.
+     */
+    public function showTransaction($id)
+    {
+        $tx = Transaksi::with(['unit', 'coa', 'user', 'journal.details.coa'])->findOrFail($id);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $tx,
+        ]);
+    }
+
+    /**
+     * Perbarui data transaksi dan sinkronkan jurnal umum berpasangan.
+     */
+    public function updateTransaction(Request $request, $id)
+    {
+        $tx = Transaksi::with(['journal.details'])->findOrFail($id);
+
+        $request->validate([
+            'tanggal' => 'required|date',
+            'nominal' => 'required|numeric|gt:0',
+            'keterangan' => 'required|string|max:255',
+            'kode_akun' => 'required|exists:chart_of_accounts,kode_akun',
+            'jenis_transaksi' => 'required|in:masuk,keluar',
+            'rekening_kas' => 'nullable|in:111,112',
+            'status' => 'nullable|in:menunggu,disetujui,ditolak',
+            'no_bukti' => 'nullable|string|max:50',
+            'bukti_foto' => 'nullable|image|max:5120',
+        ]);
+
+        $tx->tanggal = $request->tanggal;
+        $tx->nominal = (float) $request->nominal;
+        $tx->keterangan = $request->keterangan;
+        $tx->kode_akun = $request->kode_akun;
+        $tx->jenis_transaksi = $request->jenis_transaksi;
+        if ($request->filled('status')) {
+            $tx->status = $request->input('status');
+        }
+
+        $dataTambahan = $tx->data_tambahan ?? [];
+        if ($request->filled('no_bukti')) {
+            $dataTambahan['no_bukti'] = $request->no_bukti;
+        }
+        if ($request->filled('rekening_kas')) {
+            $dataTambahan['rekening_kas'] = $request->rekening_kas;
+        }
+        $tx->data_tambahan = $dataTambahan;
+
+        if ($request->hasFile('bukti_foto')) {
+            if ($tx->bukti_transaksi && Storage::disk('public')->exists(str_replace('/storage/', '', $tx->bukti_transaksi))) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $tx->bukti_transaksi));
+            }
+            $file = $request->file('bukti_foto');
+            $filename = 'bukti_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $path = $file->storeAs('receipts', $filename, 'public');
+            $tx->bukti_transaksi = '/storage/' . $path;
+        }
+
+        $tx->save();
+
+        if ($tx->journal) {
+            $jurnal = $tx->journal;
+            $jurnal->tanggal = $tx->tanggal;
+            $jurnal->keterangan = $tx->keterangan;
+            $jurnal->save();
+
+            $jurnal->details()->delete();
+
+            $rekeningKas = $dataTambahan['rekening_kas'] ?? '111';
+
+            if ($tx->jenis_transaksi === 'masuk') {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $rekeningKas,
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $tx->kode_akun,
+                    'debit' => 0,
+                    'kredit' => $tx->nominal,
+                ]);
+            } else {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $tx->kode_akun,
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $rekeningKas,
+                    'debit' => 0,
+                    'kredit' => $tx->nominal,
+                ]);
+            }
+        }
+
+        Alert::success(__('Transaksi Berhasil Diperbarui'), __('Data transaksi #' . $id . ' dan pembukuan jurnal berhasil diperbarui.'));
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Transaksi berhasil diperbarui.',
+                'data' => $tx->load(['coa', 'unit', 'journal.details']),
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('Data transaksi berhasil diperbarui dan jurnal telah disinkronkan.'));
+    }
+
+    /**
+     * Hapus transaksi beserta jurnal umum terkait.
+     */
+    public function destroyTransaction(Request $request, $id)
+    {
+        $tx = Transaksi::with(['journal.details'])->findOrFail($id);
+        $keterangan = $tx->keterangan;
+
+        if ($tx->bukti_transaksi && Storage::disk('public')->exists(str_replace('/storage/', '', $tx->bukti_transaksi))) {
+            Storage::disk('public')->delete(str_replace('/storage/', '', $tx->bukti_transaksi));
+        }
+
+        if ($tx->journal) {
+            $tx->journal->details()->delete();
+            $tx->journal->delete();
+        }
+
+        $tx->delete();
+
+        Alert::success(__('Transaksi Dihapus'), __('Transaksi "' . $keterangan . '" beserta jurnal terkait telah dihapus dari sistem.'));
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Transaksi berhasil dihapus dari sistem.',
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('Transaksi berhasil dihapus dari sistem dan laporan keuangan telah disesuaikan.'));
     }
 }

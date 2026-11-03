@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->statefulApi();
 
+        $middleware->web(append: [
+            \App\Http\Middleware\SetLocale::class,
+        ]);
+
         // Pengecualian CSRF untuk logout agar tidak pernah memunculkan error 419 saat sesi kedaluwarsa
         $middleware->validateCsrfTokens(except: [
             'logout',
