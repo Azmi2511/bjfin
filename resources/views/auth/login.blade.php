@@ -116,7 +116,7 @@
                 </button>
 
                 <!-- Quick Account Selector (Pilihan Cepat Masuk) -->
-                <div class="mt-4 pt-3 border-t border-[#E5E0D8]">
+                <!-- <div class="mt-4 pt-3 border-t border-[#E5E0D8]">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                             Pilih Cepat Akun Masuk:
@@ -145,7 +145,7 @@
                             <span class="truncate">Bendahara USP</span>
                         </button>
                     </div>
-                </div>
+                </div> -->
             </form>
 
             <div class="mt-6 pt-4 border-t border-[#E5E0D8] text-center text-xs text-slate-400">

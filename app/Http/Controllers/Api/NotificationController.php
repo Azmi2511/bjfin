@@ -72,6 +72,7 @@ class NotificationController extends Controller
                         'keluar' => !$isMasuk ? (float) $t->nominal : 0.0,
                         'saldo' => (float) $t->nominal,
                         'status' => $t->status,
+                        'catatan_validasi' => $t->catatan_validasi,
                         'bukti_transaksi' => $t->bukti_transaksi,
                     ],
                 ];
@@ -124,6 +125,7 @@ class NotificationController extends Controller
                         'keluar' => !$isMasuk ? (float) $t->nominal : 0.0,
                         'saldo' => (float) $t->nominal,
                         'status' => $t->status,
+                        'catatan_validasi' => $t->catatan_validasi,
                         'bukti_transaksi' => $t->bukti_transaksi,
                     ],
                 ];
@@ -159,6 +161,7 @@ class NotificationController extends Controller
                         'keluar' => $t->jenis_transaksi === 'keluar' ? (float) $t->nominal : 0.0,
                         'saldo' => (float) $t->nominal,
                         'status' => $t->status,
+                        'catatan_validasi' => $t->catatan_validasi,
                         'bukti_transaksi' => $t->bukti_transaksi,
                     ],
                 ];

@@ -65,7 +65,8 @@ class ApprovalService
             throw new Exception("Hanya Direktur BUMDes yang memiliki otoritas menyetujui laporan keuangan.");
         }
 
-        $income = $this->accountingService->getIncomeStatement($report->periode_tahun, $report->periode_bulan);
+        $bulanFilter = $report->periode_bulan > 0 ? $report->periode_bulan : null;
+        $income = $this->accountingService->getIncomeStatement($report->periode_tahun, $bulanFilter);
         $approvedAt = now();
         $salt = config('app.key', 'BUMDES_KUALA_ALAM_SECRET_2026');
 
@@ -111,7 +112,8 @@ class ApprovalService
             ];
         }
 
-        $income = $this->accountingService->getIncomeStatement($report->periode_tahun, $report->periode_bulan);
+        $bulanFilter = $report->periode_bulan > 0 ? $report->periode_bulan : null;
+        $income = $this->accountingService->getIncomeStatement($report->periode_tahun, $bulanFilter);
         $salt = config('app.key', 'BUMDES_KUALA_ALAM_SECRET_2026');
 
         $expectedRaw = implode('|', [

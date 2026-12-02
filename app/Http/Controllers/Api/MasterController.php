@@ -191,11 +191,11 @@ class MasterController extends Controller
 
         // 4. Katalog Paket WiFi Resmi
         $wifiPackages = [
-            ['name' => '2 MBps', 'total' => 100000, 'jasa' => 93000, 'safety' => 7000, 'nlpp' => '67J'],
-            ['name' => '3 MBps', 'total' => 175000, 'jasa' => 168000, 'safety' => 7000, 'nlpp' => '105J'],
+            ['name' => '1 MBps', 'total' => 100000, 'jasa' => 93000, 'safety' => 7000, 'nlpp' => '67J'],
+            ['name' => '2 MBps', 'total' => 150000, 'jasa' => 143000, 'safety' => 7000, 'nlpp' => '67J'],
+            ['name' => '3 MBps', 'total' => 200000, 'jasa' => 168000, 'safety' => 7000, 'nlpp' => '105J'],
             ['name' => '5 MBps', 'total' => 250000, 'jasa' => 243000, 'safety' => 7000, 'nlpp' => '120J'],
-            ['name' => '10 MBps', 'total' => 350000, 'jasa' => 343000, 'safety' => 7000, 'nlpp' => '150J'],
-            ['name' => '25 MBps', 'total' => 1298000, 'jasa' => 1291000, 'safety' => 7000, 'nlpp' => '250J'],
+            ['name' => '25 MBps', 'total' => 1300000, 'jasa' =>  1298000 , 'safety' => 2000, 'nlpp' => '135J'],
         ];
 
         return response()->json([

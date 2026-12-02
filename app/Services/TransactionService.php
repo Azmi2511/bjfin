@@ -43,15 +43,50 @@ class TransactionService
 
         if ($unitType === 'jasa_wifi' || $unitType === 'WIFI') {
             $tarifCatalog = [
-                '2 MBps' => ['total' => 100000.0, 'jasa' => 93000.0, 'safety' => 7000.0],
-                '3 MBps' => ['total' => 175000.0, 'jasa' => 168000.0, 'safety' => 7000.0],
-                '5 MBps' => ['total' => 250000.0, 'jasa' => 243000.0, 'safety' => 7000.0],
-                '10 MBps' => ['total' => 350000.0, 'jasa' => 343000.0, 'safety' => 7000.0],
-                '25 MBps' => ['total' => 1298000.0, 'jasa' => 1291000.0, 'safety' => 7000.0],
+                '1 MBps' => [
+                    'total' => 100000.0,
+                    'jasa' => 93000.0,
+                    'safety' => 7000.0,
+                    'nlpp' => '67J',
+                ],
+                '2 MBps' => [
+                    'total' => 150000.0,
+                    'jasa' => 143000.0,
+                    'safety' => 7000.0,
+                    'nlpp' => '67J',
+                ],
+                '3 MBps' => [
+                    'total' => 200000.0,
+                    'jasa' => 193000.0,
+                    'safety' => 7000.0,
+                    'nlpp' => '105J',
+                ],
+                '5 MBps' => [
+                    'total' => 250000.0,
+                    'jasa' => 243000.0,
+                    'safety' => 7000.0,
+                    'nlpp' => '120J',
+                ],
+                '25 MBps' => [
+                    'total' => 1300000.0,
+                    'jasa' =>  1298000.0 ,
+                    'safety' => 2000.0,
+                    'nlpp' => '135J',
+                ],
             ];
 
-            $paketKey = $data['paket'] ?? ($data['paket_mbps'] ? "{$data['paket_mbps']} MBps" : '3 MBps');
-            $selected = $tarifCatalog[$paketKey] ?? ['total' => 175000.0, 'jasa' => 168000.0, 'safety' => 7000.0];
+            $paketKey = $data['paket']
+                ?? (isset($data['paket_mbps'])
+                    ? "{$data['paket_mbps']} MBps"
+                    : '3 MBps');
+
+            if (!isset($tarifCatalog[$paketKey])) {
+                throw ValidationException::withMessages([
+                    'paket' => ['Paket WiFi tidak ditemukan. Silakan pilih paket yang tersedia.'],
+                ]);
+            }
+
+            $selected = $tarifCatalog[$paketKey];
 
             return [
                 'nominal_otomatis' => $selected['total'],
@@ -60,11 +95,16 @@ class TransactionService
                     'biaya_jasa' => $selected['jasa'],
                     'safety_peralatan' => $selected['safety'],
                     'total_tagihan' => $selected['total'],
-                    'nlpp' => '105J',
+                    'nlpp' => $selected['nlpp'],
                     'pos_akun_jasa' => '41',
                     'pos_akun_safety' => '22',
                 ],
-                'formula_deskripsi' => "Paket {$paketKey}: Jasa Rp " . number_format($selected['jasa'], 0, ',', '.') . " + Safety Rp " . number_format($selected['safety'], 0, ',', '.') . " = Rp " . number_format($selected['total'], 0, ',', '.'),
+                'formula_deskripsi' => "Paket {$paketKey}: Jasa Rp "
+                    . number_format($selected['jasa'], 0, ',', '.')
+                    . " + Safety Rp "
+                    . number_format($selected['safety'], 0, ',', '.')
+                    . " = Rp "
+                    . number_format($selected['total'], 0, ',', '.'),
             ];
         }
 
@@ -212,6 +252,7 @@ class TransactionService
                 'keluar' => $k,
                 'saldo' => $running,
                 'status' => $t->status,
+                'catatan_validasi' => $t->catatan_validasi,
                 'bukti_transaksi' => $t->bukti_transaksi,
             ];
         }

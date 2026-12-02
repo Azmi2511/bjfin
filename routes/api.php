@@ -40,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Transactions & Cash Book
     Route::post('/transactions/calculate-guided', [TransactionController::class, 'calculateGuided']);
     Route::get('/transactions/cash-book', [TransactionController::class, 'cashBook']);
+    Route::post('/transactions/{id}/resubmit', [TransactionController::class, 'resubmit']);
     Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'show']);
 
     // Validation (Bendahara Umum)

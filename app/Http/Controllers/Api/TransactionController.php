@@ -180,4 +180,61 @@ class TransactionController extends Controller
             'data' => $result,
         ]);
     }
+
+    /**
+     * Revisi & kirim ulang transaksi yang ditolak (misal perbaikan foto nota/nominal/keterangan).
+     */
+    public function resubmit(Request $request, $id)
+    {
+        $user = $request->user();
+        $transaksi = Transaksi::findOrFail($id);
+
+        if ($user->role === 'bendahara_unit' && (int) $user->id_unit !== (int) $transaksi->id_unit) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Otorisasi ditolak.',
+            ], 403);
+        }
+
+        if ($transaksi->status === 'disetujui') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Transaksi yang sudah disetujui tidak dapat diubah.',
+            ], 422);
+        }
+
+        $request->validate([
+            'nominal' => 'nullable|numeric|gt:0',
+            'keterangan' => 'nullable|string',
+            'bukti_foto' => 'nullable|image|max:5120',
+            'bukti_transaksi' => 'nullable|image|max:5120',
+        ]);
+
+        $updateData = [
+            'status' => 'menunggu',
+            'catatan_validasi' => null,
+        ];
+
+        if ($request->filled('nominal')) {
+            $updateData['nominal'] = (float) $request->input('nominal');
+        }
+        if ($request->filled('keterangan')) {
+            $updateData['keterangan'] = $request->input('keterangan');
+        }
+
+        $photoFile = $request->file('bukti_foto') ?? $request->file('bukti_transaksi');
+        if ($photoFile) {
+            $filename = 'bukti_' . time() . '_' . uniqid() . '.' . $photoFile->getClientOriginalExtension();
+            $path = $photoFile->storeAs('receipts', $filename, 'public');
+            $updateData['bukti_transaksi'] = '/storage/' . $path;
+        }
+
+        $transaksi->update($updateData);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Perbaikan transaksi berhasil dikirim ulang untuk divalidasi Bendahara Umum.',
+            'data' => $transaksi->fresh(['unit', 'coa']),
+        ]);
+    }
 }

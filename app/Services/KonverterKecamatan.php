@@ -38,7 +38,11 @@ class KonverterKecamatan
      */
     public function generateOfficialWorkbook(int $tahun, int $bulan): Spreadsheet
     {
-        $templatePath = storage_path('app/templates/template_bumdesa_18_sheet.xls');
+        // Utamakan template .xlsx yang sudah berisi rumus antar-sheet; .xls lama sebagai cadangan
+        $templatePath = storage_path('app/templates/template_bumdesa_18_sheet.xlsx');
+        if (!file_exists($templatePath)) {
+            $templatePath = storage_path('app/templates/template_bumdesa_18_sheet.xls');
+        }
 
         if (file_exists($templatePath)) {
             return $this->fillOfficialTemplate($templatePath, $tahun, $bulan);
@@ -127,7 +131,8 @@ class KonverterKecamatan
 
         if ($sheetKas = $spreadsheet->getSheetByName('KAS BUMDESA')) {
             $sheetKas->setCellValue('C7', ($bulan > 0) ? ": {$bulanUpper} {$tahun}" : ": TAHUNAN {$tahun}");
-            $sheetKas->setCellValue('G10', $saldoAwalKas);
+            // Saldo awal kas diambil dari Neraca Saldo (LKN I!D9) agar tetap terhubung
+            $sheetKas->setCellValue('G10', "='LKN I'!D9");
 
             // Ambil seluruh transaksi yang disetujui untuk periode terkait
             $query = Transaksi::whereYear('tanggal', $tahun)->where('status', 'disetujui');
@@ -209,32 +214,7 @@ class KonverterKecamatan
         if ($sheetDumduk = $spreadsheet->getSheetByName('DUMDUKBUMDESA')) {
             $sheetDumduk->setCellValue('B4', ($bulan > 0) ? ": {$bulanUpper} {$tahun}" : ": TAHUNAN {$tahun}");
 
-            // Perbarui rumus SUMIF penerimaan secara diagonal
-            for ($colIdx = 3; $colIdx <= 22; $colIdx++) {
-                $r = 9 + ($colIdx - 3);
-                $col = Coordinate::stringFromColumnIndex($colIdx);
-                $sheetDumduk->setCellValue($col . $r, "=SUMIF('KAS BUMDESA'!\$D\$11:\$D\${$lastTxRow}, {$col}\$8, 'KAS BUMDESA'!\$E\$11:\$E\${$lastTxRow})");
-                $sheetDumduk->setCellValue('W' . $r, "=SUM(C{$r}:V{$r})");
-            }
-            for ($colIdx = 3; $colIdx <= 22; $colIdx++) {
-                $col = Coordinate::stringFromColumnIndex($colIdx);
-                $sheetDumduk->setCellValue($col . '30', "=SUM({$col}9:{$col}28)");
-            }
-            $sheetDumduk->setCellValue('W30', "=SUM(C30:V30)");
-            $sheetDumduk->setCellValue('W32', "='KAS BUMDESA'!E{$totalKasRow}");
-
-            // Perbarui rumus SUMIF pengeluaran secara diagonal
-            for ($colIdx = 3; $colIdx <= 26; $colIdx++) {
-                $r = 42 + ($colIdx - 3);
-                $col = Coordinate::stringFromColumnIndex($colIdx);
-                $sheetDumduk->setCellValue($col . $r, "=SUMIF('KAS BUMDESA'!\$D\$11:\$D\${$lastTxRow}, {$col}\$41, 'KAS BUMDESA'!\$F\$11:\$F\${$lastTxRow})");
-                $sheetDumduk->setCellValue('AA' . $r, "=SUM(C{$r}:Z{$r})");
-            }
-            for ($colIdx = 3; $colIdx <= 26; $colIdx++) {
-                $col = Coordinate::stringFromColumnIndex($colIdx);
-                $sheetDumduk->setCellValue($col . '66', "=SUM({$col}42:{$col}65)");
-            }
-            $sheetDumduk->setCellValue('AA66', "=SUM(C66:Z66)");
+            // Rumus SUMIF ke KAS BUMDESA diatur di linkSheetsToKas()
         }
 
         // 3. LKN I (Neraca Saldo / Trial Balance Konsolidasi)
@@ -252,24 +232,11 @@ class KonverterKecamatan
             $sheetLkn->setCellValue('E23', $saldoAwalModalDesa);
             $sheetLkn->setCellValue('E25', $saldoAwalCadModal);
             $sheetLkn->setCellValue('E27', $saldoAwalAkumLaba);
-
-            // Mutasi Kas sinkron dengan DUMDUK
-            $sheetLkn->setCellValue('F9', "=IF(B9=DUMDUKBUMDESA!W8,DUMDUKBUMDESA!W30,0)");
-            $sheetLkn->setCellValue('G9', "=IF(B9=DUMDUKBUMDESA!AA41,DUMDUKBUMDESA!AA66,0)");
-            $sheetLkn->setCellValue('H9', "=D9+F9-G9");
+            // Mutasi (kolom F/G) diatur di linkSheetsToKas()
         }
 
-        // 4. PERSENTASE PEMB PENDAPATAN 1 (Pembagian Jasa Unit)
-        if ($sheetP1 = $spreadsheet->getSheetByName('PERSENTASE PEMB PENDAPATAN 1')) {
-            $uspIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 2)['total_pendapatan'] ?? 0;
-            $wifiIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 3)['total_pendapatan'] ?? 0;
-            $kebunIncome = $this->accountingService->getIncomeStatement($tahun, $bulan > 0 ? $bulan : null, 4)['total_pendapatan'] ?? 0;
-
-            $sheetP1->setCellValue('B7', $uspIncome);
-            $sheetP1->setCellValue('E7', $wifiIncome);
-            $sheetP1->setCellValue('I7', 0);
-            $sheetP1->setCellValue('L7', $kebunIncome);
-        }
+        // 4. PERSENTASE PEMB PENDAPATAN 1: pendapatan unit diambil dari LKN I (asal KAS BUMDESA),
+        //    rumusnya diatur di linkSheetsToKas()
 
         // 5. LABARUGI (Laporan Laba Rugi SAK ETAP)
         if ($sheetLr = $spreadsheet->getSheetByName('LABARUGI')) {
@@ -296,48 +263,234 @@ class KonverterKecamatan
             $sheetAmprah->setCellValue('A3', 'BUMDesa KUALA ALAM (BJFin)');
             $sheetAmprah->setCellValue('A4', ($bulan > 0) ? "{$bulanUpper} {$tahun}" : "TAHUN {$tahun}");
             $sheetAmprah->setCellValue('D19', "Kuala Alam, {$lastDay} {$bulanText} {$tahun}");
-            foreach (['D11', 'D12', 'D13', 'D14'] as $cell) {
-                $sheetAmprah->setCellValue($cell, 0);
-            }
         }
 
         // 8. AMPRAH USP
         if ($sheetAmprahUsp = $spreadsheet->getSheetByName('AMPRAH USP')) {
             $sheetAmprahUsp->setCellValue('A4', ($bulan > 0) ? "{$bulanUpper} {$tahun}" : "TAHUN {$tahun}");
             $sheetAmprahUsp->setCellValue('D18', "Kuala Alam, {$lastDay} {$bulanText} {$tahun}");
-            foreach (['D8', 'D9', 'D10', 'D11', 'D12', 'D13'] as $cell) {
-                $sheetAmprahUsp->setCellValue($cell, 0);
-            }
         }
 
-        // 9. Neraca (Laporan Posisi Keuangan Aktiva vs Passiva)
-        if ($sheetNeraca = $spreadsheet->getSheetByName('Neraca')) {
-            $sheetNeraca->setCellValue('K7', "='LKN I'!H9");
-            $sheetNeraca->setCellValue('K8', "='LKN I'!H10");
-            $sheetNeraca->setCellValue('K9', "='LKN I'!H11");
-            $sheetNeraca->setCellValue('K10', "='LKN I'!H12");
-            $sheetNeraca->setCellValue('K11', "='LKN I'!H13");
-            $sheetNeraca->setCellValue('K12', "=SUM(K7:K11)");
-
-            $sheetNeraca->setCellValue('K30', 'Dibuat Oleh');
-            $sheetNeraca->setCellValue('B34', "='KAS BUMDESA'!B39");
-            $sheetNeraca->setCellValue('K34', "='KAS BUMDESA'!F39");
-        }
+        // 9. Neraca: rumus diatur di linkSheetsToKas()
 
         // 10. MODAL KE UNIT USAHA
         if ($sheetModalUnit = $spreadsheet->getSheetByName('MODAL KE UNIT USAHA')) {
             $sheetModalUnit->setCellValue('D10', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 2));
             $sheetModalUnit->setCellValue('D13', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 3));
             $sheetModalUnit->setCellValue('D16', $this->accountingService->getStartingBalance('113', $tahun, $bulan > 0 ? $bulan : null, 4));
+        }
 
-            $sheetModalUnit->setCellValue('B41', "='KAS BUMDESA'!B34");
-            $sheetModalUnit->setCellValue('G41', "='KAS BUMDESA'!F34");
-            $sheetModalUnit->setCellValue('B46', "='KAS BUMDESA'!B39");
-            $sheetModalUnit->setCellValue('G46', "='KAS BUMDESA'!F39");
+        // 11. Rumus antar-sheet sudah ada di template .xlsx. Pasang ulang hanya jika memakai
+        //     template .xls lama, atau jika baris transaksi disisipkan (rujukan lintas-sheet bergeser).
+        if ($totalKasRow !== 24 || str_ends_with($templatePath, '.xls')) {
+            $this->linkSheetsToKas($spreadsheet, $totalKasRow);
         }
 
         $spreadsheet->setActiveSheetIndex(0);
         return $spreadsheet;
+    }
+
+    /**
+     * Pasang ulang seluruh rumus antar-sheet supaya setiap perubahan di KAS BUMDESA
+     * (buku kas baris transaksi & buku memorial) otomatis mengalir ke:
+     * KAS -> DUMDUKBUMDESA / JM -> LKN I -> LABARUGI / Neraca / PERSENTASE -> AMPRAH, dst.
+     *
+     * PhpSpreadsheet tidak menggeser referensi di sheet lain saat baris disisipkan di
+     * KAS BUMDESA, sehingga semua referensi lintas-sheet dihitung ulang dengan offset $o.
+     */
+    protected function linkSheetsToKas(Spreadsheet $spreadsheet, int $totalKasRow): void
+    {
+        $k = "'KAS BUMDESA'!";
+        $o = $totalKasRow - 24;          // jumlah baris yang disisipkan di buku kas
+        $txEnd = $totalKasRow - 1;       // baris transaksi terakhir
+        $memStart = 56 + $o;             // buku memorial (template: baris 56..83)
+        $memEnd = 83 + $o;
+        $rowTgl = 33 + $o;               // "Kuala Alam, tgl"
+        $rowJab1 = 34 + $o;              // "Diketahui oleh / Dibuat oleh"
+        $rowNama = 38 + $o;
+        $rowJab2 = 39 + $o;
+
+        // ---- KAS BUMDESA: saldo & ringkasan ----
+        if ($s = $spreadsheet->getSheetByName('KAS BUMDESA')) {
+            $s->setCellValue('G10', "='LKN I'!D9");
+            $s->setCellValue('C' . (27 + $o), '=G10');
+            $s->setCellValue('C' . (28 + $o), "=E{$totalKasRow}");
+            $s->setCellValue('C' . (29 + $o), "=F{$totalKasRow}");
+            $s->setCellValue('C' . (30 + $o), '=C' . (27 + $o) . '+C' . (28 + $o) . '-C' . (29 + $o));
+        }
+
+        // ---- DUMDUKBUMDESA: rekap per kode akun dari buku kas ----
+        if ($s = $spreadsheet->getSheetByName('DUMDUKBUMDESA')) {
+            $rd = "{$k}\$D\$10:\$D\${$txEnd}";
+            $re = "{$k}\$E\$10:\$E\${$txEnd}";
+            $rf = "{$k}\$F\$10:\$F\${$txEnd}";
+            for ($c = 3; $c <= 22; $c++) { // C..V, baris 9..28 (diagonal)
+                $col = Coordinate::stringFromColumnIndex($c);
+                $r = 9 + ($c - 3);
+                $s->setCellValue("{$col}{$r}", "=SUMIF({$rd},{$col}\$8,{$re})");
+                $s->setCellValue("W{$r}", "=SUM(C{$r}:V{$r})");
+                $s->setCellValue("{$col}30", "=SUM({$col}9:{$col}29)");
+            }
+            $s->setCellValue('W30', '=SUM(W9:W29)');
+            $s->setCellValue('W32', "={$k}E{$totalKasRow}");
+            $s->setCellValue('W33', '=W32-W30');
+            for ($c = 3; $c <= 26; $c++) { // C..Z, baris 42..65 (diagonal)
+                $col = Coordinate::stringFromColumnIndex($c);
+                $r = 42 + ($c - 3);
+                $s->setCellValue("{$col}{$r}", "=SUMIF({$rd},{$col}\$41,{$rf})");
+                $s->setCellValue("AA{$r}", "=SUM(C{$r}:Z{$r})");
+                $s->setCellValue("{$col}66", "=SUM({$col}42:{$col}65)");
+            }
+            $s->setCellValue('AA66', '=SUM(AA42:AA65)');
+            $s->setCellValue('O68', "={$k}F{$totalKasRow}");
+            $s->setCellValue('O69', '=O68-AA66');
+        }
+
+        // ---- JM: jurnal memorial dari Buku Memorial di sheet KAS BUMDESA ----
+        if ($s = $spreadsheet->getSheetByName('JM')) {
+            $md = "{$k}\$D\${$memStart}:\$D\${$memEnd}";
+            $me = "{$k}\$E\${$memStart}:\$E\${$memEnd}";
+            $mf = "{$k}\$F\${$memStart}:\$F\${$memEnd}";
+            $debet = [13 => 112, 14 => 113, 15 => 117, 16 => 118, 19 => 214, 20 => 215, 21 => 216, 22 => 217, 23 => 218,
+                27 => 311, 28 => 312, 29 => 313, 30 => 314, 31 => 315, 38 => 513, 39 => 516, 40 => 517, 41 => 518, 42 => 520];
+            $kredit = [13 => 112, 14 => 113, 15 => 117, 16 => 118, 19 => 214, 20 => 215, 21 => 216, 22 => 217, 23 => 218,
+                27 => 311, 28 => 312, 29 => 313, 30 => 314, 31 => 315, 34 => 413, 35 => 414];
+            foreach ($debet as $r => $kode) {
+                $s->setCellValue("E{$r}", "=SUMIF({$md},{$kode},{$me})");
+            }
+            foreach ($kredit as $r => $kode) {
+                $s->setCellValue("I{$r}", "=SUMIF({$md},{$kode},{$mf})");
+            }
+            $s->setCellValue('E43', '=SUM(E13:E42)');
+            $s->setCellValue('I43', '=SUM(I13:I42)');
+            $s->setCellValue('E46', '=IF(ROUND(E43-I43,2)=0,"BETUL","SALAH")');
+        }
+
+        // ---- LKN I: mutasi = kas (DUMDUK) + memorial (JM) ----
+        if ($s = $spreadsheet->getSheetByName('LKN I')) {
+            $d = 'DUMDUKBUMDESA!';
+            $s->setCellValue('F9', "={$d}W30");
+            $s->setCellValue('G9', "={$d}AA66");
+            // [baris LKN => kolom DUMDUK, baris JM]  (debet = uang keluar, kredit = uang masuk)
+            $neraca = [10 => ['C', 13], 11 => ['D', 14], 12 => ['E', 15], 15 => ['F', null], 16 => ['G', null],
+                17 => ['H', 19], 18 => ['I', 20], 19 => ['J', 21], 20 => ['K', 22], 21 => ['L', 23],
+                23 => ['M', 27], 24 => ['N', 28], 25 => ['O', 29]];
+            foreach ($neraca as $r => [$col, $jm]) {
+                $s->setCellValue("F{$r}", "={$d}{$col}66" . ($jm ? "+JM!E{$jm}" : ''));
+                $s->setCellValue("G{$r}", "={$d}{$col}30" . ($jm ? "+JM!I{$jm}" : ''));
+            }
+            $s->setCellValue('F13', '=JM!E16');
+            $s->setCellValue('G13', '=JM!I16');
+            $s->setCellValue('F26', '=JM!E30');
+            $s->setCellValue('G26', '=JM!I30');
+            $s->setCellValue('F27', '=JM!E31');
+            $s->setCellValue('G27', '=JM!I31');
+            // Pendapatan (kredit)
+            $s->setCellValue('G29', "={$d}P30");
+            $s->setCellValue('G30', "={$d}Q30");
+            $s->setCellValue('G31', "={$d}R30+JM!I34");
+            $s->setCellValue('G32', "={$d}S30+JM!I35");
+            $s->setCellValue('G33', "={$d}T30");
+            $s->setCellValue('G34', "={$d}U30");
+            $s->setCellValue('G35', "={$d}V30");
+            $s->setCellValue('G36', '=0');
+            // Biaya (debet)
+            $s->setCellValue('F38', "={$d}P66");
+            $s->setCellValue('F39', "={$d}Q66");
+            $s->setCellValue('F40', '=JM!E38');
+            $s->setCellValue('F41', '=JM!E39');
+            $s->setCellValue('F42', "={$d}R66+JM!E40");
+            $s->setCellValue('F43', "={$d}S66+JM!E41");
+            $s->setCellValue('F44', "={$d}T66");
+            $s->setCellValue('F45', "={$d}U66+JM!E42");
+            foreach ([46 => 'V', 47 => 'W', 48 => 'X', 49 => 'Y', 50 => 'Z'] as $r => $col) {
+                $s->setCellValue("F{$r}", "={$d}{$col}66");
+            }
+        }
+
+        // ---- LABARUGI: ikutkan akun 525 (LKN I baris 50) yang tidak punya baris sendiri ----
+        if ($s = $spreadsheet->getSheetByName('LABARUGI')) {
+            $s->setCellValue('D41', "=SUM(D28:D39)+'LKN I'!D50");
+            $s->setCellValue('I41', "=SUM(I28:I39)+'LKN I'!F50");
+            $s->setCellValue('N41', "=SUM(N28:N39)+'LKN I'!H50");
+            $s->setCellValue('M45', "={$k}E{$rowTgl}");
+            $s->setCellValue('G52', "={$k}B{$rowNama}");
+            $s->setCellValue('M52', "={$k}F{$rowNama}");
+            $s->setCellValue('G53', "={$k}B{$rowJab2}");
+            $s->setCellValue('M53', "={$k}F{$rowJab2}");
+        }
+
+        // ---- Neraca ----
+        if ($s = $spreadsheet->getSheetByName('Neraca')) {
+            foreach ([7 => 9, 8 => 10, 9 => 11, 10 => 12, 11 => 13] as $r => $l) {
+                $s->setCellValue("K{$r}", "='LKN I'!H{$l}");
+            }
+            $s->setCellValue('K12', '=SUM(K7:K11)');
+            // Utang pajak + titipan (217) + tunjangan kinerja (218) agar neraca seimbang
+            $s->setCellValue('K20', "='LKN I'!I19+'LKN I'!I20+'LKN I'!I21");
+            // Modal dari laba + akumulasi laba + laba berjalan
+            $s->setCellValue('K25', "='LKN I'!I26+'LKN I'!I27+LABARUGI!N42");
+            $s->setCellValue('K26', '=SUM(K16:K25)');
+            $s->setCellValue('E29', '=K26-K12');
+            $s->setCellValue('K29', "={$k}E{$rowTgl}");
+            $s->setCellValue('K30', "={$k}F{$rowJab1}");
+            $s->setCellValue('B33', "={$k}B{$rowNama}");
+            $s->setCellValue('K33', "={$k}F{$rowNama}");
+            $s->setCellValue('B34', "={$k}B{$rowJab2}");
+            $s->setCellValue('K34', "={$k}F{$rowJab2}");
+        }
+
+        // ---- PERSENTASE PEMB PENDAPATAN 1: pendapatan unit yang disetor ke kas BUMDesa ----
+        if ($s = $spreadsheet->getSheetByName('PERSENTASE PEMB PENDAPATAN 1')) {
+            $s->setCellValue('B7', "='LKN I'!G32"); // 414 USP
+            $s->setCellValue('E7', "='LKN I'!G35"); // 417 Unit Jasa
+            $s->setCellValue('I7', "='LKN I'!G34"); // 416 Penyewaan
+            $s->setCellValue('L7', "='LKN I'!G33"); // 415 Pertanian
+            $s->setCellValue('C17', '=C13+C15');
+        }
+
+        // ---- AMPRAH & AMPRAH USP: insentif dari PERSENTASE PEMB PENDAPATAN 1 ----
+        $p1 = "'PERSENTASE PEMB PENDAPATAN 1'!";
+        if ($s = $spreadsheet->getSheetByName('AMPRAH')) {
+            foreach (['D8' => 'C46', 'D9' => 'F53', 'D10' => 'F55', 'D11' => 'F57', 'D12' => 'C48', 'D13' => 'C52', 'D14' => 'C50'] as $cell => $src) {
+                $s->setCellValue($cell, "={$p1}{$src}");
+            }
+            $s->setCellValue('D15', '=SUM(D8:D14)');
+        }
+        if ($s = $spreadsheet->getSheetByName('AMPRAH USP')) {
+            foreach (['D8' => 'O25', 'D9' => 'O27', 'D10' => 'O29', 'D11' => 'O31', 'D12' => 'R31', 'D13' => 'R33'] as $cell => $src) {
+                $s->setCellValue($cell, "={$p1}{$src}");
+            }
+            $s->setCellValue('D14', '=SUM(D8:D13)');
+        }
+
+        // ---- MODAL KE UNIT USAHA ----
+        if ($s = $spreadsheet->getSheetByName('MODAL KE UNIT USAHA')) {
+            foreach (['D', 'E', 'F', 'G'] as $col) {
+                $s->setCellValue("{$col}9", "=SUM({$col}10:{$col}11)");
+                $s->setCellValue("{$col}12", "=SUM({$col}13:{$col}14)");
+                $s->setCellValue("{$col}15", "=SUM({$col}16:{$col}17)");
+            }
+            $s->setCellValue('H10', '=D10+E10+F10-G10');
+            $s->setCellValue('H13', '=D13+E13+F13-G13');
+            $s->setCellValue('H16', '=D16+E16+F16-G16');
+            $s->setCellValue('E31', "='LKN I'!F40"); // pajak & adm bulan ini
+            $s->setCellValue('F31', "='LKN I'!G31"); // bunga bank bulan ini
+            $s->setCellValue('G40', "={$k}E{$rowTgl}");
+            $s->setCellValue('B41', "={$k}B{$rowJab1}");
+            $s->setCellValue('G41', "={$k}F{$rowJab1}");
+            $s->setCellValue('B45', "={$k}B{$rowNama}");
+            $s->setCellValue('G45', "={$k}F{$rowNama}");
+            $s->setCellValue('B46', "={$k}B{$rowJab2}");
+            $s->setCellValue('G46', "={$k}F{$rowJab2}");
+        }
+
+        // ---- INV ----
+        if ($s = $spreadsheet->getSheetByName('INV')) {
+            $s->setCellValue('J27', "={$k}E{$rowTgl}");
+            $s->setCellValue('K31', "={$k}F{$rowNama}");
+            $s->setCellValue('C32', "={$k}B{$rowNama}");
+        }
     }
 
     /**

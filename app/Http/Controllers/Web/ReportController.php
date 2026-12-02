@@ -16,12 +16,18 @@ use RealRashid\SweetAlert\Facades\Alert;
 class ReportController extends Controller
 {
     protected AccountingService $accounting;
+    protected ApprovalService $approval;
     protected KonverterKecamatan $konverter;
     protected UnitReportService $unitReport;
 
-    public function __construct(AccountingService $accounting, KonverterKecamatan $konverter, UnitReportService $unitReport)
-    {
+    public function __construct(
+        AccountingService $accounting,
+        ApprovalService $approval,
+        KonverterKecamatan $konverter,
+        UnitReportService $unitReport
+    ) {
         $this->accounting = $accounting;
+        $this->approval = $approval;
         $this->konverter = $konverter;
         $this->unitReport = $unitReport;
     }
@@ -57,17 +63,10 @@ class ReportController extends Controller
         $income = $this->accounting->getIncomeStatement($tahun, $bulan, $unitId);
         $balance = $this->accounting->getBalanceSheet($tahun, $bulan, $unitId);
         $journal = $this->accounting->getGeneralJournal($tahun, $bulan, $unitId);
+        $ledger = $this->accounting->getGeneralLedger($tahun, $bulan, $unitId);
+        $trialBalance = $this->accounting->getTrialBalance($tahun, $bulan, $unitId);
 
-        $reportQuery = LaporanKeuangan::with('director')
-            ->where('periode_tahun', $tahun);
-
-        if ($bulan !== null) {
-            $reportQuery->where('periode_bulan', $bulan);
-        } else {
-            $reportQuery->whereNull('periode_bulan');
-        }
-
-        $report = $reportQuery->first();
+        $report = $this->approval->prepareReportDraft($tahun, $bulan ?? 0)->load('director');
 
         // Hitung Saldo Awal dan Arus Kas Riil (Metode Langsung SAK ETAP)
         $txReportQuery = Transaksi::whereYear('tanggal', $tahun)->where('status', 'disetujui');
@@ -98,7 +97,7 @@ class ReportController extends Controller
             'saldo_akhir' => $totalSaldoAkhir,
         ];
 
-        return view('reports', compact('tahun', 'bulan', 'unitId', 'selectedUnit', 'units', 'availableYears', 'income', 'balance', 'journal', 'report', 'cashFlow'));
+        return view('reports', compact('tahun', 'bulan', 'unitId', 'selectedUnit', 'units', 'availableYears', 'income', 'balance', 'journal', 'ledger', 'trialBalance', 'report', 'cashFlow'));
     }
 
     /**
