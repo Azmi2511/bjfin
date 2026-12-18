@@ -137,13 +137,20 @@ class DatabaseSeeder extends Seeder
             ['415', 'Pendapatan dari Unit Pertanian / Kebun', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['416', 'Pendapatan dari Unit Penyewaan', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['417', 'Pendapatan dari Unit Jasa / Wifi', 'Pendapatan', 'Kredit', $pusat->id_unit],
+            ['418', 'Pendapatan dari Unit Usaha', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['511', 'Pengeluaran Tak Terduga', 'Beban', 'Debit', $pusat->id_unit],
             ['512', 'Operasional BUMDesa (ATK & Kantor)', 'Beban', 'Debit', $pusat->id_unit],
             ['513', 'Pajak & Administrasi Bank BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
             ['516', 'Penyusutan Aset BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
             ['517', 'Pengeluaran untuk Operasional Unit', 'Beban', 'Debit', $pusat->id_unit],
+            ['518', 'Pengeluaran untuk Gebyar / Cadangan Biaya Unit', 'Beban', 'Debit', $pusat->id_unit],
             ['519', 'Insentif Pengurus BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
             ['520', 'Pajak PPh 21 / Pendapatan', 'Beban', 'Debit', $pusat->id_unit],
+            ['521', 'Insentif Pengelola Unit USP', 'Beban', 'Debit', $pusat->id_unit],
+            ['522', 'Insentif Pengelola Pelayanan Jasa', 'Beban', 'Debit', $pusat->id_unit],
+            ['523', 'Insentif Pengelola Pertanian', 'Beban', 'Debit', $pusat->id_unit],
+            ['524', 'Insentif Pengelola Penyewaan', 'Beban', 'Debit', $pusat->id_unit],
+            ['525', 'Pajak & Administrasi Bank Unit Usaha', 'Beban', 'Debit', $pusat->id_unit],
 
             // UNIT WIFI
             ['11-WF', 'Kas Unit Jasa Wifi', 'Aset Lancar', 'Debit', $wifi->id_unit],
@@ -196,22 +203,25 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // 4. Saldo Awal Konsolidasi Resmi BUMDesa (Sesuai Sheet LKN I Template Resmi)
+        // Saldo awal 1 Januari 2023 sesuai LKN I pada 1. Lapkeu Bumdesa Januari 2023.xls
         $openingJournal = Jurnal::create([
             'id_transaksi' => null,
-            'tanggal' => Carbon::create(2023, 1, 1),
-            'keterangan' => 'Saldo Awal Modal & Kas BUMDesa Kuala Alam (Standar Pemerintah)',
+            'tanggal' => Carbon::create(2022, 12, 31),
+            'keterangan' => 'Saldo Awal Pembukuan BUMDesa Kuala Alam per 1 Januari 2023',
         ]);
 
         $openingEntries = [
-            ['111', 412000, 0],              // Kas BUMDesa
-            ['112', 13479874, 0],            // Bank BUMDesa
-            ['113', 1096609819, 0],          // Modal Usaha Ke Unit
-            ['117', 5380000, 0],             // Inventaris
-            ['214', 0, 3002000],             // PADes (Kewajiban)
-            ['311', 0, 1121206819],          // Penyertaan Modal Desa (Ekuitas)
-            ['313', 0, 11169000],            // Cad. Pengemb. Usaha (Ekuitas)
-            ['315', 0, -19496126],            // Akumulasi Laba/Rugi Saldo Awal (Penyeimbang Neraca SAK ETAP)
+            ['111', 412000, 0],
+            ['112', 109779146, 0],
+            ['113', 924330819, 0],
+            ['117', 5380000, 0],
+            ['214', 0, 3002000],
+            ['311', 0, 1045206819],
+            ['313', 0, 11169000],
+            ['315', 3002000, 0],
+            ['413', 0, 23596193],
+            ['512', 36190000, 0],
+            ['513', 3880047, 0],
         ];
 
         foreach ($openingEntries as $entry) {
@@ -223,7 +233,6 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // 5. Seed Seluruh Data Transaksi Riil Excel (1.648 Transaksi)
         $allDataPath = database_path('seeders/all_excel_transactions.json');
         if (file_exists($allDataPath)) {
             $transactionsData = json_decode(file_get_contents($allDataPath), true) ?? [];
@@ -238,6 +247,20 @@ class DatabaseSeeder extends Seeder
             foreach ($transactionsData as $tData) {
                 $uKey = $tData['unit'] ?? 'PUSAT';
                 $map = $unitMap[$uKey] ?? $unitMap['PUSAT'];
+                $rekeningKas = $tData['rekening_kas'] ?? $map['kas'];
+                $tipeBuku = $tData['tipe_buku'] ?? ($rekeningKas === '112' ? 'bank' : 'kas');
+
+                $extraMeta = array_filter([
+                    'unit' => $uKey,
+                    'no_bukti' => $tData['bukti'] ?? '-',
+                    'sumber_excel' => $tData['sumber'] ?? 'Excel',
+                    'rekening_kas' => $rekeningKas,
+                    'tipe_buku' => $tipeBuku,
+                    'akun_debit' => $tData['akun_debit'] ?? null,
+                    'akun_kredit' => $tData['akun_kredit'] ?? null,
+                    'unit_tujuan' => $tData['unit_tujuan'] ?? null,
+                    'sumber_modal' => $tData['sumber_modal'] ?? null,
+                ], fn ($val) => $val !== null);
 
                 $tx = Transaksi::create([
                     'id_unit' => $map['unit']->id_unit,
@@ -248,28 +271,33 @@ class DatabaseSeeder extends Seeder
                     'nominal' => (float) $tData['nominal'],
                     'keterangan' => $tData['keterangan'],
                     'status' => 'disetujui',
-                    'catatan_validasi' => 'Divalidasi otomatis dari arsip resmi berkas Excel BUMDesa: ' . ($tData['sumber'] ?? 'Excel'),
-                    'data_tambahan' => [
-                        'unit' => $uKey,
-                        'no_bukti' => $tData['bukti'] ?? '-',
-                        'sumber_excel' => $tData['sumber'] ?? 'Excel',
-                    ],
+                    'catatan_validasi' => 'Divalidasi dari arsip berkas Excel BUMDesa: ' . ($tData['sumber'] ?? 'Excel'),
+                    'data_tambahan' => $extraMeta,
                 ]);
 
-                // Buat Jurnal Umum Berpasangan (Double-Entry SAK ETAP)
                 $jurnal = Jurnal::create([
                     'id_transaksi' => $tx->id_transaksi,
                     'tanggal' => $tx->tanggal,
                     'keterangan' => $tx->keterangan,
                 ]);
 
-                $kasAkun = $map['kas'];
-
-                if ($tx->jenis_transaksi === 'masuk') {
-                    // Kas (Debit), Akun Lawan (Kredit)
+                if ($tipeBuku === 'memorial' && ! empty($tData['akun_debit']) && ! empty($tData['akun_kredit'])) {
                     JurnalDetail::create([
                         'id_jurnal' => $jurnal->id_jurnal,
-                        'kode_akun' => $kasAkun,
+                        'kode_akun' => $tData['akun_debit'],
+                        'debit' => $tx->nominal,
+                        'kredit' => 0,
+                    ]);
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $tData['akun_kredit'],
+                        'debit' => 0,
+                        'kredit' => $tx->nominal,
+                    ]);
+                } elseif ($tx->jenis_transaksi === 'masuk') {
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $rekeningKas,
                         'debit' => $tx->nominal,
                         'kredit' => 0,
                     ]);
@@ -280,7 +308,6 @@ class DatabaseSeeder extends Seeder
                         'kredit' => $tx->nominal,
                     ]);
                 } else {
-                    // Akun Lawan (Debit), Kas (Kredit)
                     JurnalDetail::create([
                         'id_jurnal' => $jurnal->id_jurnal,
                         'kode_akun' => $tx->kode_akun,
@@ -289,7 +316,7 @@ class DatabaseSeeder extends Seeder
                     ]);
                     JurnalDetail::create([
                         'id_jurnal' => $jurnal->id_jurnal,
-                        'kode_akun' => $kasAkun,
+                        'kode_akun' => $rekeningKas,
                         'debit' => 0,
                         'kredit' => $tx->nominal,
                     ]);
@@ -297,28 +324,20 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // 6. Seed Status Pengesahan Laporan Resmi Direktur
-        LaporanKeuangan::create([
-            'periode_bulan' => 12,
-            'periode_tahun' => 2023,
-            'status_laporan' => 'disetujui',
-            'is_locked' => true,
-            'catatan_direktur' => 'Laporan Pertanggungjawaban Tahunan BUMDesa Kuala Alam Periode 2023 telah disahkan pada Musyawarah Desa.',
-            'approved_at' => Carbon::create(2023, 12, 31, 23, 59, 59),
-            'approved_by' => $direktur->id,
-            'signature_hash' => hash('sha256', 'BJFIN-SAK-ETAP-2023-12-DIREKTUR'),
-        ]);
+        $approvalService = app(\App\Services\ApprovalService::class);
+        $report2023 = $approvalService->prepareReportDraft(2023, 12);
+        $approvalService->approveReport(
+            $report2023->id_laporan,
+            $direktur->id,
+            'Laporan Pertanggungjawaban Tahunan BUMDesa Kuala Alam Periode 2023 telah disahkan pada Musyawarah Desa.'
+        );
 
-        LaporanKeuangan::create([
-            'periode_bulan' => 12,
-            'periode_tahun' => 2024,
-            'status_laporan' => 'disetujui',
-            'is_locked' => true,
-            'catatan_direktur' => 'Laporan Keuangan Tahunan BUMDesa Kuala Alam Periode 2024 telah diverifikasi dan disetujui.',
-            'approved_at' => Carbon::create(2024, 12, 31, 23, 59, 59),
-            'approved_by' => $direktur->id,
-            'signature_hash' => hash('sha256', 'BJFIN-SAK-ETAP-2024-12-DIREKTUR'),
-        ]);
+        $report2024 = $approvalService->prepareReportDraft(2024, 12);
+        $approvalService->approveReport(
+            $report2024->id_laporan,
+            $direktur->id,
+            'Laporan Keuangan Tahunan BUMDesa Kuala Alam Periode 2024 telah diverifikasi dan disetujui.'
+        );
 
         // 7. Seed Master Entri Unit Resmi (Pelanggan Wifi, Pemanfaat USP, Komoditas Kebun)
         $this->call(MasterEntriUnitSeeder::class);

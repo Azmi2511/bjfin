@@ -103,4 +103,52 @@ class ValidationController extends Controller
             return redirect()->route('validation')->with('error', $e->getMessage());
         }
     }
+
+    /**
+     * Setujui beberapa transaksi unit usaha sekaligus agar Bendahara Umum tidak perlu klik satu per satu.
+     */
+    public function approveBulk(Request $request, ValidationService $validationService)
+    {
+        $validated = $request->validate([
+            'transaction_ids' => ['required', 'array', 'min:1'],
+            'transaction_ids.*' => ['integer', 'exists:transactions,id_transaksi'],
+        ]);
+
+        try {
+            $approvedCount = 0;
+            foreach ($validated['transaction_ids'] as $txId) {
+                $tx = Transaksi::find($txId);
+                if ($tx && $tx->status === 'menunggu') {
+                    $validationService->validateTransaction(
+                        (int) $txId,
+                        'disetujui',
+                        'Disetujui sekaligus oleh Bendahara Umum melalui Web Portal.'
+                    );
+                    $approvedCount++;
+                }
+            }
+
+            Alert::success('Persetujuan Sekaligus Berhasil', "Sebanyak {$approvedCount} transaksi unit telah disetujui dan dibukukan.");
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status' => 'success',
+                    'approved_count' => $approvedCount,
+                ]);
+            }
+
+            return redirect()->route('validation')->with('success', "Sebanyak {$approvedCount} transaksi unit berhasil disetujui sekaligus.");
+        } catch (\Throwable $e) {
+            Alert::error('Gagal Memvalidasi Sekaligus', $e->getMessage());
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()->route('validation')->with('error', $e->getMessage());
+        }
+    }
 }

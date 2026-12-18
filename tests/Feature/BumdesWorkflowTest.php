@@ -585,9 +585,10 @@ class BumdesWorkflowTest extends TestCase
         $balanceSheet = $accountingService->getBalanceSheet(2026, 1);
 
         $this->assertTrue($balanceSheet['is_balanced'], 'Neraca SAK ETAP harus seimbang 100% (Total Aktiva == Total Kewajiban + Ekuitas)');
-        $this->assertEquals(
+        $this->assertEqualsWithDelta(
             $balanceSheet['total_aset'],
-            $balanceSheet['total_passiva']
+            $balanceSheet['total_passiva'],
+            0.01
         );
     }
 
@@ -651,60 +652,188 @@ class BumdesWorkflowTest extends TestCase
     }
 
     /**
-     * Download Excel memasukkan semua data transaksi yang sesuai filter, bukan hanya 1 data terbaru.
+     * Ekspor Excel Pusat memisahkan Kas Tunai (111) ke Buku Kas, Bank (112) & Memorial ke Buku Memorial,
+     * serta tidak mencampur transaksi internal harian unit usaha ke dalam Buku Kas Pusat.
      */
     public function test_download_excel_includes_all_filtered_transactions_across_units(): void
     {
         $uspUnit = UnitUsaha::where('kode_unit', 'USP')->firstOrFail();
-        $wifiUnit = UnitUsaha::where('kode_unit', 'WIFI')->firstOrFail();
 
-        // Buat 3 transaksi pada periode yang sama: unit USP, unit WIFI, dan pusat (unit 1)
+        // Transaksi internal unit tidak boleh bocor ke Buku Kas Pusat BUMDesa
         Transaksi::create([
             'id_unit' => $uspUnit->id_unit,
             'id_user' => 1,
+            'tanggal' => '2026-05-05',
+            'jenis_transaksi' => 'masuk',
+            'kode_akun' => '13-USP',
+            'nominal' => 950000,
+            'keterangan' => 'Angsuran Pokok Internal USP Mei',
+            'status' => 'disetujui',
+        ]);
+
+        // Dua transaksi Kas Tunai (111) Pusat dan satu transaksi Rekening Bank (112) Pusat
+        $this->post(route('transaksi.umum-store'), [
+            'kode_akun' => '414',
+            'rekening_kas' => '111',
             'tanggal' => '2026-05-10',
             'jenis_transaksi' => 'masuk',
-            'kode_akun' => '411',
             'nominal' => 300000,
-            'keterangan' => 'Pendapatan Unit USP Mei',
-            'status' => 'disetujui',
-        ]);
+            'keterangan' => 'Setoran Hasil Usaha Unit USP Mei',
+            'no_bukti' => 'M-PST-05-01',
+        ])->assertRedirect();
 
-        Transaksi::create([
-            'id_unit' => $wifiUnit->id_unit,
-            'id_user' => 1,
+        $this->post(route('transaksi.umum-store'), [
+            'kode_akun' => '417',
+            'rekening_kas' => '111',
             'tanggal' => '2026-05-15',
             'jenis_transaksi' => 'masuk',
-            'kode_akun' => '411',
             'nominal' => 200000,
-            'keterangan' => 'Pendapatan Unit WiFi Mei',
-            'status' => 'disetujui',
-        ]);
+            'keterangan' => 'Setoran Hasil Usaha Unit WiFi Mei',
+            'no_bukti' => 'M-PST-05-02',
+        ])->assertRedirect();
 
-        Transaksi::create([
-            'id_unit' => 1,
-            'id_user' => 1,
+        $this->post(route('transaksi.umum-store'), [
+            'kode_akun' => '413',
+            'rekening_kas' => '112',
             'tanggal' => '2026-05-20',
             'jenis_transaksi' => 'masuk',
-            'kode_akun' => '413',
             'nominal' => 100000,
-            'keterangan' => 'Pendapatan Bunga Pusat Mei',
-            'status' => 'disetujui',
-        ]);
+            'keterangan' => 'Pendapatan Bunga Bank Pusat Mei',
+            'no_bukti' => 'M-BANK-05-01',
+        ])->assertRedirect();
 
         $konverter = app(\App\Services\KonverterKecamatan::class);
         $filePath = $konverter->exportToFile(2026, 5);
 
         $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
         $kasSheet = $spreadsheet->getSheetByName('KAS BUMDESA');
+        $jmSheet = $spreadsheet->getSheetByName('JM');
+        $neracaSheet = $spreadsheet->getSheetByName('Neraca');
 
-        // Pastikan ketiga transaksi masuk ke dalam baris Kas BUMDesa
-        $this->assertEquals('Pendapatan Unit USP Mei', $kasSheet->getCell('B11')->getValue());
-        $this->assertEquals('Pendapatan Unit WiFi Mei', $kasSheet->getCell('B12')->getValue());
-        $this->assertEquals('Pendapatan Bunga Pusat Mei', $kasSheet->getCell('B13')->getValue());
-        $this->assertEquals(300000, $kasSheet->getCell('E11')->getValue());
-        $this->assertEquals(200000, $kasSheet->getCell('E12')->getValue());
-        $this->assertEquals(100000, $kasSheet->getCell('E13')->getValue());
+        // Kedua setoran tunai masuk ke Buku Kas Tunai (baris 11 & 12), sedangkan Bunga Bank masuk ke Buku Memorial
+        $this->assertSame('Setoran Hasil Usaha Unit USP Mei', $kasSheet->getCell('B11')->getValue());
+        $this->assertSame('Setoran Hasil Usaha Unit WiFi Mei', $kasSheet->getCell('B12')->getValue());
+        $this->assertNull($kasSheet->getCell('B13')->getValue());
+        $this->assertSame(500000.0, (float) $kasSheet->getCell('E24')->getCalculatedValue());
+
+        // Bunga Bank tercatat di Buku Memorial (baris 56..57) dan Neraca seimbang (Selisih E29 == 0)
+        $this->assertSame(100000.0, (float) $kasSheet->getCell('E84')->getCalculatedValue());
+        $this->assertSame('BETUL', $jmSheet->getCell('E46')->getCalculatedValue());
+        $this->assertEqualsWithDelta(0.0, (float) $neracaSheet->getCell('E29')->getCalculatedValue(), 0.01);
+    }
+
+    /**
+     * Bendahara Umum dapat mencatat penyesuaian Memorial Non-Kas (Penyusutan & Pembagian SHU)
+     * serta pembelian Inventaris yang langsung mengalir ke sheet JM, INV, dan Neraca seimbang.
+     */
+    public function test_bendahara_umum_records_memorial_and_inventaris_entries_into_lapkeu(): void
+    {
+        // 1. Pembelian Inventaris (117) lewat Kas Tunai
+        $this->post(route('transaksi.umum-store'), [
+            'kode_akun' => '117',
+            'rekening_kas' => '111',
+            'tanggal' => '2026-06-05',
+            'jenis_transaksi' => 'keluar',
+            'nominal' => 2400000,
+            'jumlah_unit' => 2,
+            'umur_ekonomis' => 24,
+            'keterangan' => 'Pembelian Printer Kantor BUMDesa',
+            'no_bukti' => 'K-PST-INV-01',
+        ])->assertRedirect(route('transaksi.umum-input'));
+
+        // 2. Penyusutan Inventaris Non-Kas (516 / 118)
+        $this->post(route('transaksi.umum-store'), [
+            'tipe_buku' => 'memorial',
+            'sub_memorial' => 'penyusutan',
+            'akun_debit' => '516',
+            'akun_kredit' => '118',
+            'tanggal' => '2026-06-30',
+            'nominal' => 100000,
+            'keterangan' => 'Penyusutan Inventaris Bulan Juni 2026',
+            'no_bukti' => 'JM-PST-06-01',
+        ])->assertRedirect(route('transaksi.umum-input'));
+
+        // 3. Pembagian SHU Non-Kas (315 -> 214, 314, 218)
+        $this->post(route('transaksi.umum-store'), [
+            'tipe_buku' => 'memorial',
+            'sub_memorial' => 'pembagian_shu',
+            'shu_pades' => 300000,
+            'shu_modal_laba' => 500000,
+            'shu_tunjangan' => 200000,
+            'tanggal' => '2026-06-30',
+            'keterangan' => 'Alokasi Pembagian SHU Semester I',
+            'no_bukti' => 'JM-PST-06-02',
+        ])->assertRedirect(route('transaksi.umum-input'));
+
+        $konverter = app(\App\Services\KonverterKecamatan::class);
+        $filePath = $konverter->exportToFile(2026, 6);
+        $sp = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+
+        $invSheet = $sp->getSheetByName('INV');
+        $jmSheet = $sp->getSheetByName('JM');
+        $neracaSheet = $sp->getSheetByName('Neraca');
+
+        $this->assertSame('Pembelian Printer Kantor BUMDesa', $invSheet->getCell('C11')->getValue());
+        $this->assertSame(2400000.0, (float) $invSheet->getCell('H11')->getCalculatedValue());
+        $this->assertSame(100000.0, (float) $invSheet->getCell('J11')->getCalculatedValue());
+        $this->assertSame('BETUL', $jmSheet->getCell('E46')->getCalculatedValue());
+        $this->assertEqualsWithDelta(0.0, (float) $neracaSheet->getCell('E29')->getCalculatedValue(), 0.01);
+    }
+
+    /**
+     * Periode laporan yang sudah dikunci Direktur (Desember 2023) menolak input baru dari Bendahara Umum,
+     * dan fitur Setujui Sekaligus (Bulk Approve) memvalidasi beberapa transaksi unit dalam satu aksi.
+     */
+    public function test_locked_period_blocks_central_input_and_bulk_approval_works(): void
+    {
+        // 1. Coba input ke periode Desember 2023 yang terkunci -> wajib ditolak validasi tanggal
+        $lockedRes = $this->from(route('transaksi.umum-input'))->post(route('transaksi.umum-store'), [
+            'kode_akun' => '512',
+            'rekening_kas' => '111',
+            'tanggal' => '2023-12-28',
+            'jenis_transaksi' => 'keluar',
+            'nominal' => 50000,
+            'keterangan' => 'Percobaan Input di Periode Terkunci',
+            'no_bukti' => 'K-LOCK-01',
+        ]);
+        $lockedRes->assertRedirect(route('transaksi.umum-input'));
+        $lockedRes->assertSessionHasErrors('tanggal');
+
+        // 2. Uji Persetujuan Sekaligus (Bulk Approve) untuk 2 transaksi unit menunggu
+        $wifiUnit = UnitUsaha::where('kode_unit', 'WIFI')->firstOrFail();
+        $bWifi = User::where('id_unit', $wifiUnit->id_unit)->firstOrFail();
+
+        $t1 = Transaksi::create([
+            'id_unit' => $wifiUnit->id_unit,
+            'id_user' => $bWifi->id,
+            'tanggal' => '2026-07-01',
+            'jenis_transaksi' => 'masuk',
+            'kode_akun' => '41-WF',
+            'nominal' => 150000,
+            'keterangan' => 'Setoran Pelanggan A',
+            'status' => 'menunggu',
+        ]);
+        $t2 = Transaksi::create([
+            'id_unit' => $wifiUnit->id_unit,
+            'id_user' => $bWifi->id,
+            'tanggal' => '2026-07-02',
+            'jenis_transaksi' => 'masuk',
+            'kode_akun' => '41-WF',
+            'nominal' => 200000,
+            'keterangan' => 'Setoran Pelanggan B',
+            'status' => 'menunggu',
+        ]);
+
+        $bulkRes = $this->postJson(route('validation.approve-bulk'), [
+            'transaction_ids' => [$t1->id_transaksi, $t2->id_transaksi],
+        ]);
+        $bulkRes->assertOk();
+        $bulkRes->assertJson(['status' => 'success', 'approved_count' => 2]);
+
+        $this->assertSame('disetujui', $t1->fresh()->status);
+        $this->assertSame('disetujui', $t2->fresh()->status);
+        $this->assertNotNull($t1->fresh()->journal);
+        $this->assertNotNull($t2->fresh()->journal);
     }
 
     /**

@@ -10,12 +10,17 @@ use Illuminate\Validation\ValidationException;
 
 class ValidationService
 {
+    public function __construct(protected TransactionService $transactionService)
+    {
+    }
+
     /**
      * Audit transaction and auto-post double-entry journal if approved.
      */
     public function validateTransaction(int $transactionId, string $decision, ?string $notes = null): Transaksi
     {
         $tx = Transaksi::findOrFail($transactionId);
+        $this->transactionService->ensurePeriodUnlocked($tx->tanggal);
 
         if ($decision === 'ditolak' && empty($notes)) {
             throw ValidationException::withMessages([

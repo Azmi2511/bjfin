@@ -81,7 +81,7 @@
                         @if($selectedUnit && $selectedUnit->kode_unit !== 'PUSAT')
                             {{ __('Unduh Excel :unit', ['unit' => $selectedUnit->kode_unit]) }}
                         @else
-                            {{ __('Unduh Excel Resmi BUMDesa') }}
+                            {{ __('Unduh Excel') }}
                         @endif
                     </span>
                 </a>
@@ -495,7 +495,7 @@
                     @endif
                 </div>
                 <p class="font-mono text-[11px] break-all {{ ($report && $report->signature_hash) ? 'text-[#15803D] font-semibold' : 'text-slate-400 italic' }}">
-                    {{ $report->signature_hash ?? __('Belum diterbitkan — menunggu pengesahan digital oleh Direktur BUMDesa.') }}
+                    {{ $report->signature_hash ?? __('Belum diterbitkan, menunggu pengesahan digital oleh Direktur BUMDesa.') }}
                 </p>
                 @if($report && $report->approved_at)
                     <p class="text-[11px] text-slate-500">
@@ -520,7 +520,7 @@
                             </span>
                         @elseif($report && $report->status_laporan === 'diajukan')
                             <span class="font-bold text-[#D97706] text-xs inline-flex items-center gap-1 mt-0.5">
-                                <i data-lucide="clock" class="w-3.5 h-3.5"></i> {{ __('Diajukan — Menunggu Pengesahan Direktur') }}
+                                <i data-lucide="clock" class="w-3.5 h-3.5"></i> {{ __('Diajukan: Menunggu Pengesahan Direktur') }}
                             </span>
                         @else
                             <span class="font-bold text-slate-600 text-xs inline-flex items-center gap-1 mt-0.5">

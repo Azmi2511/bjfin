@@ -68,23 +68,16 @@ class ReportController extends Controller
 
         $report = $this->approval->prepareReportDraft($tahun, $bulan ?? 0)->load('director');
 
-        // Hitung Saldo Awal dan Arus Kas Riil (Metode Langsung SAK ETAP)
-        $txReportQuery = Transaksi::whereYear('tanggal', $tahun)->where('status', 'disetujui');
-        if ($bulan !== null) {
-            $txReportQuery->whereMonth('tanggal', $bulan);
-        }
-        if ($unitId !== null) {
-            $txReportQuery->where('id_unit', $unitId);
-        }
-
-        $cashFlowMasuk = (float) (clone $txReportQuery)->where('jenis_transaksi', 'masuk')->sum('nominal');
-        $cashFlowKeluar = (float) (clone $txReportQuery)->where('jenis_transaksi', 'keluar')->sum('nominal');
+        // Hitung Saldo Awal dan Arus Kas Riil berdasarkan mutasi jurnal kas & setara kas (bebas distorsi non-kas)
+        $flowData = $this->accounting->getCashAndBankFlow($tahun, $bulan, $unitId);
+        $cashFlowMasuk = $flowData['arus_masuk'];
+        $cashFlowKeluar = $flowData['arus_keluar'];
 
         $saldoAwalKas = $this->accounting->getStartingCashBalance($tahun, $bulan, $unitId);
         $saldoAwalBank = $this->accounting->getStartingBankBalance($tahun, $bulan, $unitId);
         $totalSaldoAwal = $saldoAwalKas + $saldoAwalBank;
 
-        $kenaikanBersih = $cashFlowMasuk - $cashFlowKeluar;
+        $kenaikanBersih = $flowData['bersih'];
         $totalSaldoAkhir = $totalSaldoAwal + $kenaikanBersih;
 
         $cashFlow = [

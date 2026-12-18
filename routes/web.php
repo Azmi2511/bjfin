@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function () {
     // 2. Verifikasi & Validasi Transaksi (Otoritas Bendahara Umum)
     Route::middleware('role:bendahara_umum')->prefix('validation')->name('validation')->group(function () {
         Route::get('/', [ValidationController::class, 'index']);
+        Route::post('approve-bulk', [ValidationController::class, 'approveBulk'])->name('.approve-bulk');
         Route::post('{id}/approve', [ValidationController::class, 'approve'])->name('.approve');
         Route::post('{id}/reject', [ValidationController::class, 'reject'])->name('.reject');
     });

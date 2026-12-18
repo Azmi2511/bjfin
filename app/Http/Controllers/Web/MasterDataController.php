@@ -35,7 +35,7 @@ class MasterDataController extends Controller
         $data = $request->validate([
             'kode_akun' => 'required|string|max:20|unique:chart_of_accounts,kode_akun',
             'nama_akun' => 'required|string|max:150',
-            'kategori' => ['required', Rule::in(['Aset', 'Kewajiban', 'Ekuitas', 'Pendapatan', 'Beban'])],
+            'kategori' => ['required', Rule::in(['Aset', 'Aset Lancar', 'Aset Tetap', 'Kewajiban', 'Ekuitas', 'Pendapatan', 'Beban'])],
             'tipe_saldo_normal' => ['required', Rule::in(['Debit', 'Kredit'])],
             'id_unit' => 'nullable|exists:units,id_unit',
         ]);

@@ -10,9 +10,11 @@ use App\Models\MasterEntriUnit;
 use App\Models\Transaksi;
 use App\Models\UnitUsaha;
 use App\Models\User;
+use App\Services\TransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RealRashid\SweetAlert\Facades\Alert;
 
 class TransaksiController extends Controller
@@ -175,7 +177,7 @@ class TransaksiController extends Controller
     /**
      * Simpan Transaksi dari Form Bendahara Unit Usaha.
      */
-    public function storeUnitTransaction(Request $request)
+    public function storeUnitTransaction(Request $request, TransactionService $transactionService)
     {
         $request->validate([
             'id_unit' => 'required|exists:units,id_unit',
@@ -186,6 +188,8 @@ class TransaksiController extends Controller
             'keterangan' => 'required|string|max:255',
             'bukti_foto' => 'nullable|image|max:5120',
         ]);
+
+        $transactionService->ensurePeriodUnlocked($request->input('tanggal'));
 
         $unit = UnitUsaha::findOrFail($request->id_unit);
 
@@ -375,13 +379,15 @@ class TransaksiController extends Controller
     public function umumInput(Request $request)
     {
         $pusatUnit = UnitUsaha::where('kode_unit', 'PUSAT')->first();
-        $accounts = ChartOfAccount::where('id_unit', $pusatUnit?->id_unit ?? 1)
+        $pusatId = $pusatUnit?->id_unit ?? 1;
+
+        $accounts = ChartOfAccount::where('id_unit', $pusatId)
             ->orWhereNull('id_unit')
             ->orderBy('kode_akun', 'asc')
             ->get();
 
-        $recentTransactions = Transaksi::where('id_unit', $pusatUnit?->id_unit ?? 1)
-            ->with(['coa'])
+        $recentTransactions = Transaksi::where('id_unit', $pusatId)
+            ->with(['coa', 'journal.details'])
             ->orderBy('tanggal', 'desc')
             ->orderBy('id_transaksi', 'desc')
             ->take(15)
@@ -390,15 +396,48 @@ class TransaksiController extends Controller
         $saldoKasTunai = (float) JurnalDetail::where('kode_akun', '111')->sum(DB::raw('debit - kredit'));
         $saldoBank = (float) JurnalDetail::where('kode_akun', '112')->sum(DB::raw('debit - kredit'));
 
-        return view('transaksi.umum-input', compact('pusatUnit', 'accounts', 'recentTransactions', 'saldoKasTunai', 'saldoBank'));
+        $operationalUnits = UnitUsaha::where('kode_unit', '!=', 'PUSAT')->orderBy('id_unit')->get();
+
+        return view('transaksi.umum-input', compact(
+            'pusatUnit',
+            'accounts',
+            'recentTransactions',
+            'saldoKasTunai',
+            'saldoBank',
+            'operationalUnits'
+        ));
     }
 
     /**
-     * Simpan Transaksi Langsung dari Bendahara Umum (Kas Pusat / Bank / Memorial).
+     * Simpan Transaksi Langsung dari Bendahara Umum (Kas Tunai 111, Mutasi Bank 112, Pindah Buku, atau Memorial Non-Kas).
      */
-    public function storeUmumTransaction(Request $request)
+    public function storeUmumTransaction(Request $request, TransactionService $transactionService)
     {
-        if (!$request->has('kode_akun')) {
+        $tipeBuku = $request->input('tipe_buku', 'kas_bank');
+
+        // Jika mode alokasi pembagian SHU (Debit 315 ke 314 / 214 / 218), hitung otomatis total nominalnya
+        $shuPades = max(0.0, (float) $request->input('shu_pades', 0));
+        $shuModalLaba = max(0.0, (float) $request->input('shu_modal_laba', 0));
+        $shuTunjangan = max(0.0, (float) $request->input('shu_tunjangan', 0));
+        $isShuSplit = ($tipeBuku === 'memorial' && $request->input('sub_memorial') === 'pembagian_shu');
+
+        if ($isShuSplit) {
+            $totalShu = $shuPades + $shuModalLaba + $shuTunjangan;
+            $request->merge([
+                'nominal' => $totalShu,
+                'kode_akun' => '315',
+                'akun_debit' => '315',
+                'jenis_transaksi' => 'keluar',
+                'rekening_kas' => 'NON_KAS',
+            ]);
+        } elseif ($tipeBuku === 'memorial') {
+            $akunDebit = $request->input('akun_debit', $request->input('kode_akun'));
+            $request->merge([
+                'kode_akun' => $akunDebit,
+                'jenis_transaksi' => 'keluar',
+                'rekening_kas' => 'NON_KAS',
+            ]);
+        } elseif (! $request->has('kode_akun')) {
             if ($request->input('jenis_transaksi') === 'masuk') {
                 $request->merge(['kode_akun' => $request->input('kode_akun_kredit')]);
             } else {
@@ -408,78 +447,163 @@ class TransaksiController extends Controller
 
         $request->validate([
             'kode_akun' => 'required|exists:chart_of_accounts,kode_akun',
-            'rekening_kas' => 'nullable|in:111,112',
+            'rekening_kas' => 'nullable|in:111,112,NON_KAS',
+            'tipe_buku' => 'nullable|in:kas,bank,kas_bank,memorial',
+            'akun_debit' => 'nullable|exists:chart_of_accounts,kode_akun',
+            'akun_kredit' => 'nullable|exists:chart_of_accounts,kode_akun',
             'tanggal' => 'required|date',
             'jenis_transaksi' => 'required|in:masuk,keluar',
             'nominal' => 'required|numeric|gt:0',
             'keterangan' => 'required|string|max:255',
+            'unit_tujuan' => 'nullable|string|max:30',
+            'sumber_modal' => 'nullable|string|max:30',
+            'jumlah_unit' => 'nullable|integer|min:1',
+            'umur_ekonomis' => 'nullable|integer|min:1',
             'bukti_foto' => 'nullable|image|max:5120',
         ]);
 
-        $pusatUnit = UnitUsaha::where('kode_unit', 'PUSAT')->firstOrFail();
-        $bUmum = User::where('role', 'bendahara_umum')->firstOrFail();
+        $transactionService->ensurePeriodUnlocked($request->input('tanggal'));
+
         $rekeningKas = $request->input('rekening_kas', '111');
+        if ($tipeBuku !== 'memorial' && $rekeningKas === $request->input('kode_akun')) {
+            throw ValidationException::withMessages([
+                'kode_akun' => ['Pos tujuan pembukuan tidak boleh sama dengan rekening kas sumber (' . $rekeningKas . '). Untuk pindah uang Kas dan Bank, pilih akun lawan 111 atau 112 yang berbeda.'],
+            ]);
+        }
 
-        $data = [
-            'id_unit' => $pusatUnit->id_unit,
-            'id_user' => $bUmum->id,
-            'tanggal' => $request->tanggal,
-            'jenis_transaksi' => $request->jenis_transaksi,
-            'kode_akun' => $request->kode_akun,
-            'nominal' => (float) $request->nominal,
-            'keterangan' => $request->keterangan,
-            'status' => 'disetujui', // Langsung tervalidasi karena otoritas Bendahara Umum
-            'catatan_validasi' => 'Diinput langsung oleh Bendahara Umum (Pusat BUMDesa)',
-            'data_tambahan' => [
-                'no_bukti' => $request->input('no_bukti', ($request->jenis_transaksi === 'masuk' ? 'M-PST-' : 'K-PST-') . rand(10, 99)),
-                'kategori' => $request->input('kategori_beban', 'Operasional BUMDesa'),
-                'rekening_kas' => $rekeningKas,
-            ],
-        ];
+        if ($tipeBuku === 'memorial' && ! $isShuSplit) {
+            $akunDebit = $request->input('akun_debit', $request->input('kode_akun'));
+            $akunKredit = $request->input('akun_kredit');
+            if (empty($akunKredit) || $akunDebit === $akunKredit) {
+                throw ValidationException::withMessages([
+                    'akun_kredit' => ['Transaksi penyesuaian memorial wajib memiliki akun Debit dan Kredit yang berbeda.'],
+                ]);
+            }
+        }
 
+        $pusatUnit = UnitUsaha::where('kode_unit', 'PUSAT')->firstOrFail();
+        $bUmum = auth()->user()?->role === 'bendahara_umum'
+            ? auth()->user()
+            : User::where('role', 'bendahara_umum')->firstOrFail();
+
+        $resolvedTipeBuku = $tipeBuku === 'memorial'
+            ? 'memorial'
+            : ($rekeningKas === '112' ? 'bank' : 'kas');
+
+        $defaultBuktiPrefix = $resolvedTipeBuku === 'memorial'
+            ? 'JM-PST-'
+            : ($rekeningKas === '112'
+                ? ($request->jenis_transaksi === 'masuk' ? 'M-BANK-' : 'K-BANK-')
+                : ($request->jenis_transaksi === 'masuk' ? 'M-PST-' : 'K-PST-'));
+
+        $dataTambahan = array_filter([
+            'no_bukti' => $request->input('no_bukti', $defaultBuktiPrefix . rand(10, 99)),
+            'kategori' => $request->input('kategori_beban', 'Operasional BUMDesa'),
+            'rekening_kas' => $rekeningKas,
+            'tipe_buku' => $resolvedTipeBuku,
+            'kegiatan_kode' => $request->input('kegiatan_kode'),
+            'akun_debit' => $tipeBuku === 'memorial' ? $request->input('akun_debit', '315') : null,
+            'akun_kredit' => ($tipeBuku === 'memorial' && ! $isShuSplit) ? $request->input('akun_kredit') : null,
+            'shu_split' => $isShuSplit ? [
+                '214' => $shuPades,
+                '314' => $shuModalLaba,
+                '218' => $shuTunjangan,
+            ] : null,
+            'unit_tujuan' => $request->input('unit_tujuan'),
+            'sumber_modal' => $request->input('sumber_modal'),
+            'jumlah_unit' => $request->filled('jumlah_unit') ? (int) $request->input('jumlah_unit') : null,
+            'umur_ekonomis' => $request->filled('umur_ekonomis') ? (int) $request->input('umur_ekonomis') : null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        $buktiPath = null;
         if ($request->hasFile('bukti_foto')) {
             $file = $request->file('bukti_foto');
             $filename = 'bukti_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('receipts', $filename, 'public');
-            $data['bukti_transaksi'] = '/storage/' . $path;
+            $buktiPath = '/storage/' . $path;
         }
 
-        $tx = Transaksi::create($data);
+        $tx = DB::transaction(function () use ($pusatUnit, $bUmum, $request, $dataTambahan, $buktiPath, $tipeBuku, $isShuSplit, $rekeningKas) {
+            $tx = Transaksi::create([
+                'id_unit' => $pusatUnit->id_unit,
+                'id_user' => $bUmum->id,
+                'tanggal' => $request->tanggal,
+                'jenis_transaksi' => $request->jenis_transaksi,
+                'kode_akun' => $request->kode_akun,
+                'nominal' => (float) $request->nominal,
+                'keterangan' => $request->keterangan,
+                'bukti_transaksi' => $buktiPath,
+                'status' => 'disetujui',
+                'catatan_validasi' => 'Dicatat langsung oleh Bendahara Umum (Kantor Pusat BUMDesa)',
+                'data_tambahan' => $dataTambahan,
+            ]);
 
-        // Bukukan jurnal umum berpasangan
-        $jurnal = Jurnal::create([
-            'id_transaksi' => $tx->id_transaksi,
-            'tanggal' => $tx->tanggal,
-            'keterangan' => $tx->keterangan,
-        ]);
+            $jurnal = Jurnal::create([
+                'id_transaksi' => $tx->id_transaksi,
+                'tanggal' => $tx->tanggal,
+                'keterangan' => $tx->keterangan,
+            ]);
 
-        if ($tx->jenis_transaksi === 'masuk') {
-            JurnalDetail::create([
-                'id_jurnal' => $jurnal->id_jurnal,
-                'kode_akun' => $rekeningKas,
-                'debit' => $tx->nominal,
-                'kredit' => 0,
-            ]);
-            JurnalDetail::create([
-                'id_jurnal' => $jurnal->id_jurnal,
-                'kode_akun' => $tx->kode_akun,
-                'debit' => 0,
-                'kredit' => $tx->nominal,
-            ]);
-        } else {
-            JurnalDetail::create([
-                'id_jurnal' => $jurnal->id_jurnal,
-                'kode_akun' => $tx->kode_akun,
-                'debit' => $tx->nominal,
-                'kredit' => 0,
-            ]);
-            JurnalDetail::create([
-                'id_jurnal' => $jurnal->id_jurnal,
-                'kode_akun' => $rekeningKas,
-                'debit' => 0,
-                'kredit' => $tx->nominal,
-            ]);
-        }
+            if ($isShuSplit) {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => '315',
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                foreach ($dataTambahan['shu_split'] as $kodeKredit => $nilaiAlokasi) {
+                    if ((float) $nilaiAlokasi > 0) {
+                        JurnalDetail::create([
+                            'id_jurnal' => $jurnal->id_jurnal,
+                            'kode_akun' => (string) $kodeKredit,
+                            'debit' => 0,
+                            'kredit' => (float) $nilaiAlokasi,
+                        ]);
+                    }
+                }
+            } elseif ($tipeBuku === 'memorial') {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $dataTambahan['akun_debit'],
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $dataTambahan['akun_kredit'],
+                    'debit' => 0,
+                    'kredit' => $tx->nominal,
+                ]);
+            } elseif ($tx->jenis_transaksi === 'masuk') {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $rekeningKas,
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $tx->kode_akun,
+                    'debit' => 0,
+                    'kredit' => $tx->nominal,
+                ]);
+            } else {
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $tx->kode_akun,
+                    'debit' => $tx->nominal,
+                    'kredit' => 0,
+                ]);
+                JurnalDetail::create([
+                    'id_jurnal' => $jurnal->id_jurnal,
+                    'kode_akun' => $rekeningKas,
+                    'debit' => 0,
+                    'kredit' => $tx->nominal,
+                ]);
+            }
+
+            return $tx;
+        });
 
         Alert::success(__('Transaksi Kas Pusat Dibukukan'), __('Transaksi sebesar Rp :nominal berhasil dicatat dan dibukukan ke Laporan Keuangan.', ['nominal' => number_format($tx->nominal, 0, ',', '.')]));
 
@@ -556,9 +680,9 @@ class TransaksiController extends Controller
     /**
      * Perbarui data transaksi dan sinkronkan jurnal umum berpasangan.
      */
-    public function updateTransaction(Request $request, $id)
+    public function updateTransaction(Request $request, $id, TransactionService $transactionService)
     {
-        $tx = Transaksi::with(['journal.details'])->findOrFail($id);
+        $tx = Transaksi::with(['journal.details', 'unit'])->findOrFail($id);
 
         $request->validate([
             'tanggal' => 'required|date',
@@ -566,11 +690,15 @@ class TransaksiController extends Controller
             'keterangan' => 'required|string|max:255',
             'kode_akun' => 'required|exists:chart_of_accounts,kode_akun',
             'jenis_transaksi' => 'required|in:masuk,keluar',
-            'rekening_kas' => 'nullable|in:111,112',
+            'rekening_kas' => 'nullable|in:111,112,NON_KAS',
             'status' => 'nullable|in:menunggu,disetujui,ditolak',
             'no_bukti' => 'nullable|string|max:50',
             'bukti_foto' => 'nullable|image|max:5120',
         ]);
+
+        // Pastikan baik periode lama maupun periode baru belum dikunci permanen
+        $transactionService->ensurePeriodUnlocked($tx->tanggal);
+        $transactionService->ensurePeriodUnlocked($request->input('tanggal'));
 
         $tx->tanggal = $request->tanggal;
         $tx->nominal = (float) $request->nominal;
@@ -587,6 +715,9 @@ class TransaksiController extends Controller
         }
         if ($request->filled('rekening_kas')) {
             $dataTambahan['rekening_kas'] = $request->rekening_kas;
+            if (($dataTambahan['tipe_buku'] ?? '') !== 'memorial') {
+                $dataTambahan['tipe_buku'] = $request->rekening_kas === '112' ? 'bank' : 'kas';
+            }
         }
         $tx->data_tambahan = $dataTambahan;
 
@@ -610,34 +741,58 @@ class TransaksiController extends Controller
 
             $jurnal->details()->delete();
 
-            $rekeningKas = $dataTambahan['rekening_kas'] ?? '111';
-
-            if ($tx->jenis_transaksi === 'masuk') {
+            $tipeBuku = $dataTambahan['tipe_buku'] ?? 'kas';
+            if ($tipeBuku === 'memorial' && ! empty($dataTambahan['akun_debit']) && ! empty($dataTambahan['akun_kredit'])) {
                 JurnalDetail::create([
                     'id_jurnal' => $jurnal->id_jurnal,
-                    'kode_akun' => $rekeningKas,
+                    'kode_akun' => $dataTambahan['akun_debit'],
                     'debit' => $tx->nominal,
                     'kredit' => 0,
                 ]);
                 JurnalDetail::create([
                     'id_jurnal' => $jurnal->id_jurnal,
-                    'kode_akun' => $tx->kode_akun,
+                    'kode_akun' => $dataTambahan['akun_kredit'],
                     'debit' => 0,
                     'kredit' => $tx->nominal,
                 ]);
             } else {
-                JurnalDetail::create([
-                    'id_jurnal' => $jurnal->id_jurnal,
-                    'kode_akun' => $tx->kode_akun,
-                    'debit' => $tx->nominal,
-                    'kredit' => 0,
-                ]);
-                JurnalDetail::create([
-                    'id_jurnal' => $jurnal->id_jurnal,
-                    'kode_akun' => $rekeningKas,
-                    'debit' => 0,
-                    'kredit' => $tx->nominal,
-                ]);
+                $defaultKas = match ($tx->unit?->kode_unit) {
+                    'WIFI' => '11-WF',
+                    'USP' => '11-USP',
+                    'KEBUN' => '11-KBN',
+                    default => '111',
+                };
+                $rekeningKas = ($tx->unit?->kode_unit === 'PUSAT')
+                    ? ($dataTambahan['rekening_kas'] ?? '111')
+                    : $defaultKas;
+
+                if ($tx->jenis_transaksi === 'masuk') {
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $rekeningKas,
+                        'debit' => $tx->nominal,
+                        'kredit' => 0,
+                    ]);
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $tx->kode_akun,
+                        'debit' => 0,
+                        'kredit' => $tx->nominal,
+                    ]);
+                } else {
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $tx->kode_akun,
+                        'debit' => $tx->nominal,
+                        'kredit' => 0,
+                    ]);
+                    JurnalDetail::create([
+                        'id_jurnal' => $jurnal->id_jurnal,
+                        'kode_akun' => $rekeningKas,
+                        'debit' => 0,
+                        'kredit' => $tx->nominal,
+                    ]);
+                }
             }
         }
 
@@ -657,9 +812,10 @@ class TransaksiController extends Controller
     /**
      * Hapus transaksi beserta jurnal umum terkait.
      */
-    public function destroyTransaction(Request $request, $id)
+    public function destroyTransaction(Request $request, $id, TransactionService $transactionService)
     {
         $tx = Transaksi::with(['journal.details'])->findOrFail($id);
+        $transactionService->ensurePeriodUnlocked($tx->tanggal);
         $keterangan = $tx->keterangan;
 
         if ($tx->bukti_transaksi && Storage::disk('public')->exists(str_replace('/storage/', '', $tx->bukti_transaksi))) {

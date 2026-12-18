@@ -179,17 +179,7 @@ class TransactionService
         }
 
         // 3. Period Lock Check
-        $date = Carbon::parse($data['tanggal']);
-        $isLocked = LaporanKeuangan::where('periode_bulan', $date->month)
-            ->where('periode_tahun', $date->year)
-            ->where('is_locked', true)
-            ->exists();
-
-        if ($isLocked) {
-            throw ValidationException::withMessages([
-                'tanggal' => ["Periode {$date->month}/{$date->year} telah dikunci oleh Direktur BUMDes. Transaksi baru tidak dapat disimpan."],
-            ]);
-        }
+        $this->ensurePeriodUnlocked($data['tanggal']);
 
         return Transaksi::create([
             'id_unit' => $data['id_unit'],
@@ -203,6 +193,24 @@ class TransactionService
             'data_tambahan' => $data['data_tambahan'] ?? null,
             'status' => 'menunggu',
         ]);
+    }
+
+    /**
+     * Pastikan periode bulan atau tahunan pada tanggal transaksi belum dikunci permanen oleh Direktur.
+     */
+    public function ensurePeriodUnlocked(string|\DateTimeInterface $tanggal): void
+    {
+        $date = Carbon::parse($tanggal);
+        $isLocked = LaporanKeuangan::where('periode_tahun', $date->year)
+            ->whereIn('periode_bulan', [$date->month, 0])
+            ->where('is_locked', true)
+            ->exists();
+
+        if ($isLocked) {
+            throw ValidationException::withMessages([
+                'tanggal' => ["Laporan keuangan periode {$date->month}/{$date->year} telah disahkan dan dikunci oleh Direktur BUMDesa. Transaksi pada periode ini tidak dapat ditambah, diubah, atau dihapus."],
+            ]);
+        }
     }
 
     /**

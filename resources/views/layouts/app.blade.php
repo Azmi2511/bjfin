@@ -133,7 +133,7 @@
         <div class="p-3 border-t border-[#E5E0D8] bg-[#FAF8F5]/80">
             <div class="flex items-center justify-between px-2.5 py-2 text-[11px] text-slate-500 rounded-xl bg-white border border-[#E5E0D8]">
                 <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span>
                     <span class="font-medium text-slate-700">{{ __('Sistem Aktif') }}</span>
                 </div>
                 <span class="font-mono text-[10px] text-slate-400 font-semibold">SAK ETAP</span>
