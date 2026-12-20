@@ -14,7 +14,7 @@
 /.zed
 /auth.json
 /node_modules
-/public/build
+# /public/build (tracked for Hostinger Shared Hosting Git Deployment where Node/npm is unavailable)
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage

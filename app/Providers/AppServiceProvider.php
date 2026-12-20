@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Transaksi;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         // Share pending validation count and recent notifications with all views
         View::composer('*', function ($view) {
             if (!app()->runningInConsole() && \Illuminate\Support\Facades\Schema::hasTable('transaksis')) {
