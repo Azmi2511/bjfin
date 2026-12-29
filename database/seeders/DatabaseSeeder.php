@@ -60,7 +60,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Seed Pengurus & Personel Resmi
         $direktur = User::create([
-            'nama' => 'Drs. H. M. Syukri (Direktur)',
+            'nama' => 'Zulkifli',
             'email' => 'direktur@kualaalam.desa.id',
             'role' => 'direktur',
             'id_unit' => $pusat->id_unit,
@@ -68,8 +68,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $bUmum = User::create([
-            'nama' => 'Raudhah, S.E. (Bendahara Umum)',
-            'email' => 'bendahara.umum@kualaalam.desa.id',
+            'nama' => 'Mira',
+            'email' => 'bendumbjfin@bjfin.online',
             'role' => 'bendahara_umum',
             'id_unit' => $pusat->id_unit,
             'password' => Hash::make('password123'),
