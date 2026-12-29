@@ -24,9 +24,11 @@ Route::prefix('auth')->group(function () {
 Route::get('/reports/{id}/verify-public', [ApprovalController::class, 'verify']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    // Auth status
+    // Auth status & Push Notification Device Token
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::post('/device-token', [AuthController::class, 'updateDeviceToken']);
+    Route::delete('/device-token', [AuthController::class, 'removeDeviceToken']);
 
     // Master Data & Dashboard
     Route::prefix('master')->group(function () {

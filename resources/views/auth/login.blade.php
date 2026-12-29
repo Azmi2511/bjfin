@@ -112,7 +112,7 @@
                 <!-- Submit Button -->
                 <button type="submit"
                     class="w-full mt-2 py-3 px-6 rounded-xl bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold text-xs shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-2">
-                    <span>MASUK KE SISTEM</span>
+                    <span>MASUK</span>
                 </button>
 
                 <!-- Quick Account Selector (Pilihan Cepat Masuk) -->

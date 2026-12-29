@@ -20,9 +20,13 @@ class AuthController extends Controller
         $user = User::with('unit')->where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => [trans('auth.failed')],
-            ]);
+            return response()->json([
+                'status' => 'error',
+                'message' => trans('auth.failed'),
+                'errors' => [
+                    'email' => [trans('auth.failed')],
+                ],
+            ], 401);
         }
 
         // Revoke existing tokens for cleaner token state
@@ -81,6 +85,34 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Logout berhasil. Token telah dicabut.',
+        ]);
+    }
+
+    public function updateDeviceToken(Request $request)
+    {
+        $validated = $request->validate([
+            'fcm_token' => ['required', 'string', 'max:512'],
+        ]);
+
+        $request->user()->update([
+            'fcm_token' => $validated['fcm_token'],
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Token perangkat notifikasi berhasil disimpan.',
+        ]);
+    }
+
+    public function removeDeviceToken(Request $request)
+    {
+        $request->user()->update([
+            'fcm_token' => null,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Token perangkat notifikasi berhasil dihapus.',
         ]);
     }
 }

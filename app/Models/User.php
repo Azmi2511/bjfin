@@ -26,6 +26,7 @@ class User extends Authenticatable
         'role',
         'id_unit',
         'avatar',
+        'fcm_token',
         'provider_name',
         'provider_id',
         'two_factor_secret',

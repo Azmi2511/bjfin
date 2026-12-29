@@ -33,7 +33,7 @@ class LocaleSwitchTest extends TestCase
 
     public function test_dashboard_displays_english_when_english_locale_is_active(): void
     {
-        $user = User::first() ?? User::factory()->create();
+        $user = User::where('role', 'bendahara_umum')->first() ?? User::factory()->create(['role' => 'bendahara_umum']);
 
         $response = $this
             ->actingAs($user)
@@ -50,7 +50,7 @@ class LocaleSwitchTest extends TestCase
 
     public function test_dashboard_displays_indonesian_when_indonesian_locale_is_active(): void
     {
-        $user = User::first() ?? User::factory()->create();
+        $user = User::where('role', 'bendahara_umum')->first() ?? User::factory()->create(['role' => 'bendahara_umum']);
 
         $response = $this
             ->actingAs($user)

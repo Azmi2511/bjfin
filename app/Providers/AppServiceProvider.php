@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Share pending validation count and recent notifications with all views
         View::composer('*', function ($view) {
-            if (!app()->runningInConsole() && \Illuminate\Support\Facades\Schema::hasTable('transaksis')) {
+            if (!app()->runningInConsole() && \Illuminate\Support\Facades\Schema::hasTable('transactions')) {
                 try {
                     $pendingValidationCount = Transaksi::where('status', 'menunggu')->count();
                     $recentPendingTransactions = Transaksi::with('unitUsaha')

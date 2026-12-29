@@ -137,6 +137,34 @@ class DashboardController extends Controller
         }
         $latestReport = $latestReportQuery->first();
 
+        $pendingReportCount = LaporanKeuangan::where('status_laporan', 'diajukan')
+            ->where('is_locked', false)
+            ->count();
+
+        // Tren arus kas bulanan (Jan-Des) pada tahun & unit terpilih untuk grafik eksekutif (SU-11)
+        $trendRows = Transaksi::whereYear('tanggal', $tahun)
+            ->where('status', 'disetujui')
+            ->when($selectedUnitId !== null, fn ($q) => $q->where('id_unit', $selectedUnitId))
+            ->selectRaw('MONTH(tanggal) as bln, jenis_transaksi, SUM(nominal) as total')
+            ->groupBy('bln', 'jenis_transaksi')
+            ->get();
+
+        $monthlyTrend = [];
+        $maxTrendValue = 0.0;
+        for ($m = 1; $m <= 12; $m++) {
+            $monthlyTrend[$m] = ['masuk' => 0.0, 'keluar' => 0.0];
+        }
+        foreach ($trendRows as $row) {
+            $m = (int) $row->bln;
+            if (isset($monthlyTrend[$m]) && in_array($row->jenis_transaksi, ['masuk', 'keluar'], true)) {
+                $val = (float) $row->total;
+                $monthlyTrend[$m][$row->jenis_transaksi] = $val;
+                if ($val > $maxTrendValue) {
+                    $maxTrendValue = $val;
+                }
+            }
+        }
+
         return view('dashboard', compact(
             'tahun', 
             'bulan', 
@@ -147,6 +175,9 @@ class DashboardController extends Controller
             'balance', 
             'pendingTransactions', 
             'latestReport', 
+            'pendingReportCount',
+            'monthlyTrend',
+            'maxTrendValue',
             'unitPerformances',
             'monthTxCounts',
             'totalTxCount',

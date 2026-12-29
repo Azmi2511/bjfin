@@ -10,8 +10,11 @@ use Illuminate\Validation\ValidationException;
 
 class ValidationService
 {
-    public function __construct(protected TransactionService $transactionService)
-    {
+    public function __construct(
+        protected TransactionService $transactionService,
+        protected ?FcmNotificationService $fcmNotificationService = null
+    ) {
+        $this->fcmNotificationService = $fcmNotificationService ?? app(FcmNotificationService::class);
     }
 
     /**
@@ -28,7 +31,7 @@ class ValidationService
             ]);
         }
 
-        return DB::transaction(function () use ($tx, $decision, $notes) {
+        $validatedTx = DB::transaction(function () use ($tx, $decision, $notes) {
             if ($decision === 'disetujui') {
                 $tx->update([
                     'status' => 'disetujui',
@@ -102,5 +105,9 @@ class ValidationService
 
             return $tx->fresh(['coa', 'unit', 'user']);
         });
+
+        $this->fcmNotificationService->sendTransactionValidationNotification($validatedTx, $decision);
+
+        return $validatedTx;
     }
 }

@@ -69,6 +69,7 @@
                     <span class="flex-1">{{ __('Dasbor') }}</span>
                 </a>
 
+                @if(auth()->user()->role === 'bendahara_umum')
                 <a href="{{ url('/validation') }}" 
                    class="flex items-center justify-between px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->is('validation*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">
                     <div class="flex items-center gap-3">
@@ -87,6 +88,7 @@
                     <i data-lucide="book-open" class="w-4 h-4 {{ request()->routeIs('transaksi.umum*') ? 'text-white' : 'text-slate-400' }}"></i>
                     <span class="flex-1">{!! __('Kas & Memorial Pusat') !!}</span>
                 </a>
+                @endif
 
                 <a href="{{ route('transaksi.riwayat') }}" 
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C62828] {{ request()->routeIs('transaksi.riwayat*') ? 'bg-[#C62828] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-[#FAF8F5]' }}">

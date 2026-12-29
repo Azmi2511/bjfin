@@ -208,28 +208,71 @@
 
 <!-- Quick Action Buttons Row -->
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 2xl:gap-5">
-    <a href="{{ route('transaksi.umum-input') }}" 
-       class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold text-xs shadow-xs transition focus:ring-2 focus:ring-[#C62828]">
-        <i data-lucide="plus-circle" class="w-4 h-4"></i>
-        <span>{{ __('Catat Kas Pusat') }}</span>
-    </a>
+    @if(auth()->user()->role === 'bendahara_umum')
+        <a href="{{ route('transaksi.umum-input') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold text-xs shadow-xs transition focus:ring-2 focus:ring-[#C62828]">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>{{ __('Catat Kas Pusat') }}</span>
+        </a>
 
-    <a href="{{ url('/validation') }}" 
-       class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#C62828]">
-        <i data-lucide="check-square" class="w-4 h-4 text-[#D97706]"></i>
-        <span>{{ __('Persetujuan Transaksi') }}</span>
-        @if(($pendingValidationCount ?? 0) > 0)
-            <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-mono font-bold">
-                {{ $pendingValidationCount }}
-            </span>
-        @endif
-    </a>
+        <a href="{{ url('/validation') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#C62828]">
+            <i data-lucide="check-square" class="w-4 h-4 text-[#D97706]"></i>
+            <span>{{ __('Persetujuan Transaksi') }}</span>
+            @if(($pendingValidationCount ?? 0) > 0)
+                <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-mono font-bold">
+                    {{ $pendingValidationCount }}
+                </span>
+            @endif
+        </a>
 
-    <a href="{{ url('/reports') }}" 
-       class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#15803D]">
-        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#15803D]"></i>
-        <span>{{ __('Laporan Keuangan Resmi') }}</span>
-    </a>
+        <a href="{{ url('/reports') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#15803D]">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#15803D]"></i>
+            <span>{{ __('Laporan Keuangan Resmi') }}</span>
+        </a>
+    @elseif(auth()->user()->role === 'direktur')
+        <a href="{{ url('/reports') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold text-xs shadow-xs transition focus:ring-2 focus:ring-[#C62828]">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>{{ __('Tinjau & Sahkan Laporan') }}</span>
+            @if(($pendingReportCount ?? 0) > 0)
+                <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-mono font-bold">
+                    {{ $pendingReportCount }}
+                </span>
+            @endif
+        </a>
+
+        <a href="{{ route('transaksi.riwayat') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#C62828]">
+            <i data-lucide="history" class="w-4 h-4 text-[#D97706]"></i>
+            <span>{{ __('Pantau Riwayat Transaksi') }}</span>
+        </a>
+
+        <a href="{{ route('reports.download-excel', ['tahun' => $tahun, 'bulan' => $bulan]) }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#15803D]">
+            <i data-lucide="download" class="w-4 h-4 text-[#15803D]"></i>
+            <span>{{ __('Unduh Laporan Resmi (.xlsx)') }}</span>
+        </a>
+    @else
+        <a href="{{ route('transaksi.unit-input') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-[#C62828] hover:bg-[#9A1B1B] text-white font-bold text-xs shadow-xs transition focus:ring-2 focus:ring-[#C62828]">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>{{ __('Catat Transaksi Unit') }}</span>
+        </a>
+
+        <a href="{{ route('transaksi.riwayat') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#C62828]">
+            <i data-lucide="history" class="w-4 h-4 text-[#D97706]"></i>
+            <span>{{ __('Riwayat Transaksi') }}</span>
+        </a>
+
+        <a href="{{ url('/reports') }}" 
+           class="flex items-center justify-center gap-2 p-3.5 2xl:p-4 rounded-xl bg-white hover:bg-[#FAF8F5] text-slate-800 font-bold text-xs border border-[#E5E0D8] shadow-xs transition hover:border-[#15803D]">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#15803D]"></i>
+            <span>{{ __('Laporan Keuangan Resmi') }}</span>
+        </a>
+    @endif
 </div>
 
 <!-- Performance per Unit Usaha Breakdown -->
@@ -285,6 +328,52 @@
 </div>
 
 <!-- Grid 2 Kolom: Antrean Validasi & Status Pembukuan -->
+<!-- Grafik Tren Arus Kas Bulanan (SU-11) -->
+<div class="bg-white p-5 rounded-2xl border border-[#E5E0D8] shadow-xs space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E0D8]/60">
+        <div class="flex items-center gap-2">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#C62828]"></i>
+            <h3 class="text-sm font-bold text-slate-900">{{ __('Grafik Tren Arus Kas Bulanan Tahun :tahun', ['tahun' => $tahun]) }}</h3>
+        </div>
+        <div class="flex items-center gap-4 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-2.5 h-2.5 rounded-xs bg-[#15803D] inline-block"></span> {{ __('Uang Masuk') }}
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-2.5 h-2.5 rounded-xs bg-[#DC2626] inline-block"></span> {{ __('Uang Keluar') }}
+            </span>
+        </div>
+    </div>
+
+    @php
+        $chartMax = max((float) ($maxTrendValue ?? 0), 1);
+        $shortMonths = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+    @endphp
+    <div class="grid grid-cols-6 sm:grid-cols-12 gap-2.5 pt-2 items-end h-44">
+        @for($m = 1; $m <= 12; $m++)
+            @php
+                $inVal = (float) ($monthlyTrend[$m]['masuk'] ?? 0);
+                $outVal = (float) ($monthlyTrend[$m]['keluar'] ?? 0);
+                $inPct = $inVal > 0 ? max(round(($inVal / $chartMax) * 100), 4) : 0;
+                $outPct = $outVal > 0 ? max(round(($outVal / $chartMax) * 100), 4) : 0;
+                $isActiveMonth = ($bulan === $m);
+            @endphp
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end group {{ $isActiveMonth ? 'bg-[#FAF8F5] rounded-xl px-1 py-1 ring-1 ring-[#C62828]/30' : '' }}"
+                 title="{{ $shortMonths[$m] }} {{ $tahun }} — Masuk: Rp {{ number_format($inVal, 0, ',', '.') }} | Keluar: Rp {{ number_format($outVal, 0, ',', '.') }}">
+                <div class="w-full flex items-end justify-center gap-1 h-28">
+                    <div class="w-2.5 sm:w-3 rounded-t-md bg-[#15803D]/85 group-hover:bg-[#15803D] transition-all"
+                         style="height: {{ $inPct }}%;"></div>
+                    <div class="w-2.5 sm:w-3 rounded-t-md bg-[#DC2626]/80 group-hover:bg-[#DC2626] transition-all"
+                         style="height: {{ $outPct }}%;"></div>
+                </div>
+                <span class="text-[10px] font-bold {{ $isActiveMonth ? 'text-[#C62828]' : 'text-slate-500' }}">
+                    {{ $shortMonths[$m] }}
+                </span>
+            </div>
+        @endfor
+    </div>
+</div>
+
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 2xl:gap-8">
 
     <!-- Kolom Kiri: Antrean Validasi Transaksi Terbaru -->
@@ -294,9 +383,15 @@
                 <i data-lucide="clock" class="w-4 h-4 text-[#D97706]"></i>
                 <h3 class="text-sm font-bold text-slate-900">{{ __('Daftar Transaksi Unit Menunggu Persetujuan') }}</h3>
             </div>
-            <a href="{{ url('/validation') }}" class="text-xs text-[#C62828] hover:text-[#9A1B1B] font-bold inline-flex items-center gap-1">
-                {{ __('Lihat Semua') }} <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            </a>
+            @if(auth()->user()->role === 'bendahara_umum')
+                <a href="{{ url('/validation') }}" class="text-xs text-[#C62828] hover:text-[#9A1B1B] font-bold inline-flex items-center gap-1">
+                    {{ __('Lihat Semua') }} <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </a>
+            @else
+                <a href="{{ route('transaksi.riwayat') }}" class="text-xs text-[#C62828] hover:text-[#9A1B1B] font-bold inline-flex items-center gap-1">
+                    {{ __('Lihat Riwayat') }} <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </a>
+            @endif
         </div>
 
         <div class="overflow-x-auto flex-1">
@@ -330,16 +425,22 @@
                                     {{ $p->jenis_transaksi === 'masuk' ? '+' : '-' }} Rp {{ number_format($p->nominal, 0, ',', '.') }}
                                 </td>
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        <button onclick="handleApprove({{ $p->id_transaksi }})" 
-                                                class="px-2.5 py-1 bg-[#15803D] hover:bg-emerald-800 text-white font-semibold rounded-lg text-[11px] shadow-xs transition inline-flex items-center gap-1">
-                                            <i data-lucide="check" class="w-3 h-3"></i> {{ __('Setujui') }}
-                                        </button>
-                                        <button onclick="handleReject({{ $p->id_transaksi }})" 
-                                                class="px-2.5 py-1 bg-white hover:bg-red-50 text-slate-700 hover:text-[#C62828] font-semibold rounded-lg text-[11px] border border-[#E5E0D8] transition inline-flex items-center gap-1">
-                                            <i data-lucide="x" class="w-3 h-3"></i> {{ __('Tolak') }}
-                                        </button>
-                                    </div>
+                                    @if(auth()->user()->role === 'bendahara_umum')
+                                        <div class="flex items-center justify-center gap-1.5">
+                                            <button onclick="handleApprove({{ $p->id_transaksi }})" 
+                                                    class="px-2.5 py-1 bg-[#15803D] hover:bg-emerald-800 text-white font-semibold rounded-lg text-[11px] shadow-xs transition inline-flex items-center gap-1">
+                                                <i data-lucide="check" class="w-3 h-3"></i> {{ __('Setujui') }}
+                                            </button>
+                                            <button onclick="handleReject({{ $p->id_transaksi }})" 
+                                                    class="px-2.5 py-1 bg-white hover:bg-red-50 text-slate-700 hover:text-[#C62828] font-semibold rounded-lg text-[11px] border border-[#E5E0D8] transition inline-flex items-center gap-1">
+                                                <i data-lucide="x" class="w-3 h-3"></i> {{ __('Tolak') }}
+                                            </button>
+                                        </div>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A]">
+                                            {{ __('Menunggu Verifikasi') }}
+                                        </span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -450,7 +551,7 @@ function handleApprove(id) {
 
 function handleReject(id) {
     window.BumdesAlert.confirmReject((reason) => {
-        const form = document.getElementById('reject-reason');
+        const form = document.getElementById('reject-form');
         form.action = `/validation/${id}/reject`;
         document.getElementById('reject-reason').value = reason;
         form.submit();
