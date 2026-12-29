@@ -25,8 +25,6 @@ BJFIN adalah aplikasi berbasis Laravel untuk pencatatan transaksi, validasi lapo
 | `direktur` | Menyetujui laporan keuangan |
 | `bendahara_umum` | Memvalidasi transaksi, mengelola kas pusat, laporan, dan master data |
 | `bendahara_unit` | Melakukan pencatatan pada unit usaha yang ditugaskan |
-| `kepala_unit` | Mengakses informasi unit usaha |
-| `pengawas` | Memantau aktivitas dan laporan |
 
 ## Teknologi
 
@@ -45,7 +43,7 @@ BJFIN adalah aplikasi berbasis Laravel untuk pencatatan transaksi, validasi lapo
 
 ## Persyaratan
 
-- PHP 8.2 atau lebih baru
+- PHP 8.3
 - Composer
 - Node.js dan npm
 - MySQL/MariaDB untuk konfigurasi default
