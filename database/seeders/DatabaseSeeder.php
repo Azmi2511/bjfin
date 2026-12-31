@@ -99,58 +99,47 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password123'),
         ]);
 
-        // 2a. Seed Akun Stress Test
-        foreach (range(1, 100) as $number) {
-            $sequence = str_pad((string) $number, 3, '0', STR_PAD_LEFT);
-
-            User::create([
-                'nama' => 'Stress Test '.$sequence,
-                'email' => 'stress'.$sequence.'@example.com',
-                'password' => Hash::make('password123'),
-            ]);
-        }
-
         // 3. Seed Bagan Akun Standar Resmi (Chart of Accounts)
         $accounts = [
             // PUSAT / BUMDESA KONSOLIDASI (Sesuai Standar Pemerintah & SAK ETAP Bengkalis)
-            ['111', 'Kas BUMDesa', 'Aset Lancar', 'Debit', $pusat->id_unit],
-            ['112', 'Bank BUMDesa', 'Aset Lancar', 'Debit', $pusat->id_unit],
-            ['113', 'Modal Usaha Ke Unit Usaha', 'Aset Lancar', 'Debit', $pusat->id_unit],
-            ['117', 'Inventaris BUMDesa', 'Aset Tetap', 'Debit', $pusat->id_unit],
-            ['118', 'Akumulasi Penyusutan Inventaris', 'Aset Tetap', 'Kredit', $pusat->id_unit],
-            ['212', 'Hutang Pihak Lain BUMDesa', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['213', 'Titipan', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['214', 'PADes (Pendapatan Asli Desa)', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['215', 'Utang Usaha', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['216', 'Utang Pajak', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['217', 'Titipan Gebyar / Cadangan Biaya Unit', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['218', 'Tunjangan Kinerja BUMDesa', 'Kewajiban', 'Kredit', $pusat->id_unit],
-            ['311', 'Penyertaan Modal Desa', 'Ekuitas', 'Kredit', $pusat->id_unit],
-            ['312', 'Modal Dari Pihak Lain', 'Ekuitas', 'Kredit', $pusat->id_unit],
-            ['313', 'Modal Cadangan Pengembangan Usaha', 'Ekuitas', 'Kredit', $pusat->id_unit],
-            ['314', 'Modal Dari Laba', 'Ekuitas', 'Kredit', $pusat->id_unit],
-            ['315', 'Akumulasi Laba BUMDesa', 'Ekuitas', 'Kredit', $pusat->id_unit],
-            ['411', 'Pendapatan Penyertaan Modal Operasional', 'Pendapatan', 'Kredit', $pusat->id_unit],
+            ['111', 'Kas', 'Aktiva', 'Debit', $pusat->id_unit],
+            ['112', 'Bank', 'Aktiva', 'Debit', $pusat->id_unit],
+            ['113', 'Modal Usaha Ke Unit Usaha', 'Aktiva', 'Debit', $pusat->id_unit],
+            ['117', 'Inventaris', 'Aktiva', 'Debit', $pusat->id_unit],
+            ['118', 'Ak. Penyusutan', 'Aktiva', 'Kredit', $pusat->id_unit],
+            ['212', 'Hutang Pihak Lain', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['213', 'Titipan', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['214', 'PADes', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['215', 'Utang Usaha', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['216', 'Utang Pajak', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['217', 'Titipan untuk Gebyar/Cadangan Biaya Unit', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['218', 'Tunjangan Kinerja', 'Hutang', 'Kredit', $pusat->id_unit],
+            ['311', 'Penyertaan Modal', 'Modal', 'Kredit', $pusat->id_unit],
+            ['312', 'Modal Dari Pihak Lain', 'Modal', 'Kredit', $pusat->id_unit],
+            ['313', 'Modal dari Cadangan Pengembangan Usaha Unit', 'Modal', 'Kredit', $pusat->id_unit],
+            ['314', 'Modal dari Laba', 'Modal', 'Kredit', $pusat->id_unit],
+            ['315', 'Akumulasi Laba', 'Modal', 'Kredit', $pusat->id_unit],
+            ['411', 'Pendapatan Penyertaan Modal untuk Operasional', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['412', 'Pendapatan Tak Terduga', 'Pendapatan', 'Kredit', $pusat->id_unit],
-            ['413', 'Bunga Bank BUMDesa', 'Pendapatan', 'Kredit', $pusat->id_unit],
+            ['413', 'Bunga Bank', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['414', 'Pendapatan dari Unit USP', 'Pendapatan', 'Kredit', $pusat->id_unit],
-            ['415', 'Pendapatan dari Unit Pertanian / Kebun', 'Pendapatan', 'Kredit', $pusat->id_unit],
+            ['415', 'Pendapatan dari Unit Pertanian', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['416', 'Pendapatan dari Unit Penyewaan', 'Pendapatan', 'Kredit', $pusat->id_unit],
-            ['417', 'Pendapatan dari Unit Jasa / Wifi', 'Pendapatan', 'Kredit', $pusat->id_unit],
+            ['417', 'Pendapatan dari Unit Jasa', 'Pendapatan', 'Kredit', $pusat->id_unit],
             ['418', 'Pendapatan dari Unit Usaha', 'Pendapatan', 'Kredit', $pusat->id_unit],
-            ['511', 'Pengeluaran Tak Terduga', 'Beban', 'Debit', $pusat->id_unit],
-            ['512', 'Operasional BUMDesa (ATK & Kantor)', 'Beban', 'Debit', $pusat->id_unit],
-            ['513', 'Pajak & Administrasi Bank BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
-            ['516', 'Penyusutan Aset BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
-            ['517', 'Pengeluaran untuk Operasional Unit', 'Beban', 'Debit', $pusat->id_unit],
-            ['518', 'Pengeluaran untuk Gebyar / Cadangan Biaya Unit', 'Beban', 'Debit', $pusat->id_unit],
-            ['519', 'Insentif Pengurus BUMDesa', 'Beban', 'Debit', $pusat->id_unit],
-            ['520', 'Pajak PPh 21 / Pendapatan', 'Beban', 'Debit', $pusat->id_unit],
-            ['521', 'Insentif Pengelola Unit USP', 'Beban', 'Debit', $pusat->id_unit],
-            ['522', 'Insentif Pengelola Pelayanan Jasa', 'Beban', 'Debit', $pusat->id_unit],
-            ['523', 'Insentif Pengelola Pertanian', 'Beban', 'Debit', $pusat->id_unit],
-            ['524', 'Insentif Pengelola Penyewaan', 'Beban', 'Debit', $pusat->id_unit],
-            ['525', 'Pajak & Administrasi Bank Unit Usaha', 'Beban', 'Debit', $pusat->id_unit],
+            ['511', 'Pengeluaran Tak Terduga', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['512', 'Operasional BUMDesa', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['513', 'Pajak & Administrasi Bank', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['516', 'Penyusutan', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['517', 'Pengeluaran untuk Operasional Unit', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['518', 'Pengeluaran untuk Gebyar/Cadangan Biaya Unit', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['519', 'Insentif BUMDesa', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['520', 'Pajak PPh 21/Pendapatan', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['521', 'Insentif USP', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['522', 'Insentif Pelayanan Jasa', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['523', 'Insentif Pertanian', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['524', 'Insentif Penyewaan', 'Pengeluaran', 'Debit', $pusat->id_unit],
+            ['525', 'Pajak & Administrasi Bank Unit Usaha', 'Pengeluaran', 'Debit', $pusat->id_unit],
 
             // UNIT WIFI
             ['11-WF', 'Kas Unit Jasa Wifi', 'Aset Lancar', 'Debit', $wifi->id_unit],
@@ -260,7 +249,7 @@ class DatabaseSeeder extends Seeder
                     'akun_kredit' => $tData['akun_kredit'] ?? null,
                     'unit_tujuan' => $tData['unit_tujuan'] ?? null,
                     'sumber_modal' => $tData['sumber_modal'] ?? null,
-                ], fn ($val) => $val !== null);
+                ], fn($val) => $val !== null);
 
                 $tx = Transaksi::create([
                     'id_unit' => $map['unit']->id_unit,
@@ -281,7 +270,7 @@ class DatabaseSeeder extends Seeder
                     'keterangan' => $tx->keterangan,
                 ]);
 
-                if ($tipeBuku === 'memorial' && ! empty($tData['akun_debit']) && ! empty($tData['akun_kredit'])) {
+                if ($tipeBuku === 'memorial' && !empty($tData['akun_debit']) && !empty($tData['akun_kredit'])) {
                     JurnalDetail::create([
                         'id_jurnal' => $jurnal->id_jurnal,
                         'kode_akun' => $tData['akun_debit'],

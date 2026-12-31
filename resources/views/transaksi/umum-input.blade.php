@@ -208,9 +208,9 @@
                             <label for="sumber_modal_select" class="block font-bold text-slate-800">{{ __('Asal dana penyertaan modal') }}</label>
                             <select id="sumber_modal_select" name="sumber_modal" x-model="sumber_modal" @change="syncSumberModal()"
                                     class="w-full min-h-[44px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#B91C1C] focus:ring-2 focus:ring-[#B91C1C]">
-                                <option value="desa">Penyertaan Modal APBDes / Desa (311)</option>
-                                <option value="bkk">Bantuan Keuangan Khusus / BKK (311)</option>
-                                <option value="pihak_lain">Penyertaan Modal Provinsi / Pihak Lain (312)</option>
+                                <option value="desa">311 - Penyertaan Modal APBDes / Desa</option>
+                                <option value="bkk">311 - Bantuan Keuangan Khusus / BKK</option>
+                                <option value="pihak_lain">312 - Penyertaan Modal Provinsi / Pihak Lain</option>
                             </select>
                         </div>
 
@@ -219,10 +219,10 @@
                             <label for="insentif_unit_select" class="block font-bold text-slate-800">{{ __('Pilih unit penerima insentif') }}</label>
                             <select id="insentif_unit_select" x-model="kode_akun" @change="syncInsentifUnitNote()"
                                     class="w-full min-h-[44px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#B91C1C] focus:ring-2 focus:ring-[#B91C1C]">
-                                <option value="521">521 - Insentif Pengelola Unit USP</option>
-                                <option value="522">522 - Insentif Pengelola Pelayanan Jasa / WiFi</option>
-                                <option value="523">523 - Insentif Pengelola Pertanian / Kebun</option>
-                                <option value="524">524 - Insentif Pengelola Penyewaan</option>
+                                <option value="521">521 - Insentif USP</option>
+                                <option value="522">522 - Insentif Pelayanan Jasa</option>
+                                <option value="523">523 - Insentif Pertanian</option>
+                                <option value="524">524 - Insentif Penyewaan</option>
                             </select>
                         </div>
 
@@ -251,28 +251,39 @@
                         </div>
 
                         <!-- Sub-pilihan Penerimaan / Pengeluaran Lainnya -->
-                        <div x-show="selectedActivityKey === 'masuk_lain' || selectedActivityKey === 'keluar_lain'" x-cloak class="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] space-y-2">
-                            <label for="sub_lain_select" class="block font-bold text-slate-800">{{ __('Pilih kategori rincian') }}</label>
-                            <select id="sub_lain_select" x-model="kode_akun"
-                                    class="w-full min-h-[44px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#B91C1C] focus:ring-2 focus:ring-[#B91C1C]">
+                        <div x-show="selectedActivityKey === 'masuk_lain' || selectedActivityKey === 'keluar_lain'"
+                            x-cloak
+                            class="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] space-y-2">
+
+                            <label for="sub_lain_select" class="block font-bold text-slate-800">
+                                Pilih kategori rincian
+                            </label>
+
+                            <select id="sub_lain_select"
+                                    x-model="kode_akun"
+                                    class="w-full min-h-[44px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-semibold text-slate-900">
+
                                 <template x-if="selectedActivityKey === 'masuk_lain'">
-                                    <optgroup label="{{ __('Penerimaan Lainnya') }}">
+                                    <optgroup label="Pendapatan dan Penerimaan">
                                         <option value="411">411 - Pendapatan Penyertaan Modal untuk Operasional</option>
                                         <option value="412">412 - Pendapatan Tak Terduga</option>
-                                        <option value="418">418 - Pendapatan dari Unit Usaha Lainnya</option>
-                                        <option value="213">213 - Dana Titipan Masuk</option>
-                                        <option value="215">215 - Penerimaan Utang Usaha</option>
+                                        <option value="413">413 - Bunga Bank</option>
+                                        <option value="418">418 - Pendapatan dari Unit Usaha</option>
+                                        <option value="213">213 - Titipan</option>
+                                        <option value="215">215 - Utang Usaha</option>
                                     </optgroup>
                                 </template>
+
                                 <template x-if="selectedActivityKey === 'keluar_lain'">
-                                    <optgroup label="{{ __('Pengeluaran Lainnya') }}">
-                                        <option value="517">517 - Bantuan Pengeluaran Operasional Unit</option>
-                                        <option value="518">518 - Pengeluaran Gebyar / Cadangan Biaya Unit</option>
-                                        <option value="520">520 - Pembayaran Pajak PPh 21 / Pendapatan</option>
-                                        <option value="525">525 - Pajak & Administrasi Bank Unit Usaha</option>
+                                    <optgroup label="Pengeluaran dan Pelunasan Kewajiban">
                                         <option value="511">511 - Pengeluaran Tak Terduga</option>
-                                        <option value="215">215 - Pelunasan Utang Usaha</option>
-                                        <option value="216">216 - Pembayaran Utang Pajak Terutang</option>
+                                        <option value="517">517 - Pengeluaran untuk Operasional Unit</option>
+                                        <option value="518">518 - Pengeluaran untuk Gebyar/Cadangan Biaya Unit</option>
+                                        <option value="520">520 - Pajak PPh 21/Pendapatan</option>
+                                        <option value="525">525 - Pajak & Administrasi Bank Unit Usaha</option>
+                                        <option value="215">215 - Utang Usaha</option>
+                                        <option value="216">216 - Utang Pajak</option>
+                                        <option value="213">213 - Titipan</option>
                                     </optgroup>
                                 </template>
                             </select>
@@ -291,29 +302,44 @@
                         <template x-if="tipe_buku !== 'memorial'">
                             <select id="manual_coa_select" x-model="kode_akun"
                                     class="w-full min-h-[44px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#B91C1C] focus:ring-2 focus:ring-[#B91C1C]">
-                                <optgroup label="{{ __('Pendapatan Pusat & Setoran Unit (4xx)') }}">
+
+                                <optgroup label="Pendapatan (4xx)">
                                     @foreach($accounts->where('kategori', 'Pendapatan') as $acc)
-                                        <option value="{{ $acc->kode_akun }}">{{ $acc->kode_akun }} - {{ $acc->nama_akun }}</option>
+                                        <option value="{{ $acc->kode_akun }}">
+                                            {{ $acc->kode_akun }} - {{ $acc->nama_akun }}
+                                        </option>
                                     @endforeach
                                 </optgroup>
-                                <optgroup label="{{ __('Biaya Operasional, Insentif & Pajak (5xx)') }}">
-                                    @foreach($accounts->where('kategori', 'Beban') as $acc)
-                                        <option value="{{ $acc->kode_akun }}">{{ $acc->kode_akun }} - {{ $acc->nama_akun }}</option>
+
+                                <optgroup label="Pengeluaran (5xx)">
+                                    @foreach($accounts->where('kategori', 'Pengeluaran') as $acc)
+                                        <option value="{{ $acc->kode_akun }}">
+                                            {{ $acc->kode_akun }} - {{ $acc->nama_akun }}
+                                        </option>
                                     @endforeach
                                 </optgroup>
-                                <optgroup label="{{ __('Modal & Cadangan BUMDesa (3xx)') }}">
-                                    @foreach($accounts->where('kategori', 'Ekuitas') as $acc)
-                                        <option value="{{ $acc->kode_akun }}">{{ $acc->kode_akun }} - {{ $acc->nama_akun }}</option>
+
+                                <optgroup label="Modal (3xx)">
+                                    @foreach($accounts->where('kategori', 'Modal') as $acc)
+                                        <option value="{{ $acc->kode_akun }}">
+                                            {{ $acc->kode_akun }} - {{ $acc->nama_akun }}
+                                        </option>
                                     @endforeach
                                 </optgroup>
-                                <optgroup label="{{ __('Kewajiban, PADes & Utang (2xx)') }}">
-                                    @foreach($accounts->where('kategori', 'Kewajiban') as $acc)
-                                        <option value="{{ $acc->kode_akun }}">{{ $acc->kode_akun }} - {{ $acc->nama_akun }}</option>
+
+                                <optgroup label="Hutang (2xx)">
+                                    @foreach($accounts->where('kategori', 'Hutang') as $acc)
+                                        <option value="{{ $acc->kode_akun }}">
+                                            {{ $acc->kode_akun }} - {{ $acc->nama_akun }}
+                                        </option>
                                     @endforeach
                                 </optgroup>
-                                <optgroup label="{{ __('Aset, Modal ke Unit & Inventaris (1xx)') }}">
-                                    @foreach($accounts->filter(fn ($a) => str_starts_with($a->kategori, 'Aset')) as $acc)
-                                        <option value="{{ $acc->kode_akun }}">{{ $acc->kode_akun }} - {{ $acc->nama_akun }}</option>
+
+                                <optgroup label="Aktiva (1xx)">
+                                    @foreach($accounts->where('kategori', 'Aktiva') as $acc)
+                                        <option value="{{ $acc->kode_akun }}">
+                                            {{ $acc->kode_akun }} - {{ $acc->nama_akun }}
+                                        </option>
                                     @endforeach
                                 </optgroup>
                             </select>

@@ -40,10 +40,14 @@ class KonverterKecamatan
      */
     public function generateOfficialWorkbook(int $tahun, int $bulan): Spreadsheet
     {
-        // Utamakan template .xlsx yang sudah berisi rumus antar-sheet; .xls lama sebagai cadangan
-        $templatePath = storage_path('app/templates/template_bumdesa_18_sheet.xlsx');
+        $indukPath = storage_path('app/templates/LAPKEU INDUK BUMDESA PP 11.xls');
+        if (file_exists($indukPath)) {
+            return $this->fillIndukKasTunaiSheet($indukPath, $tahun, $bulan);
+        }
+
+        $templatePath = storage_path('app/templates/LAPKEU INDUK BUMDESA PP 11.xls');
         if (!file_exists($templatePath)) {
-            $templatePath = storage_path('app/templates/template_bumdesa_18_sheet.xls');
+            $templatePath = storage_path('app/templates/LAPKEU INDUK BUMDESA PP 11.xls');
         }
 
         if (file_exists($templatePath)) {
@@ -230,6 +234,64 @@ class KonverterKecamatan
             'kas_entries' => $kasEntries,
             'memorial_lines' => $memorialLines,
         ];
+    }
+
+    /**
+     * Mengisi tabel Kas Tunai pada sheet KAS BUMDESA dari transaksi Kantor Pusat.
+     * Baris 82-109 (Buku Memorial, termasuk rumus Bank) dan seluruh sheet lain dibiarkan seperti template.
+     */
+    protected function fillIndukKasTunaiSheet(string $templatePath, int $tahun, int $bulan): Spreadsheet
+    {
+        $spreadsheet = IOFactory::load($templatePath);
+
+        $bulanText = $this->namaBulan[$bulan] ?? "Bulan-{$bulan}";
+        $bulanUpper = strtoupper($bulanText);
+
+        $spreadsheet->getProperties()
+            ->setCreator('BJFin (Bandar Jaya Financial) - BUMDesa Kuala Alam')
+            ->setLastModifiedBy('Direktur / Bendahara Umum BUMDesa')
+            ->setTitle("Laporan Keuangan BJFin Periode {$bulanText} {$tahun}")
+            ->setSubject('Laporan Pertanggungjawaban Keuangan Standar Pemerintah')
+            ->setDescription('Format LAPKEU INDUK BUMDESA PP 11. Sheet KAS BUMDESA hanya diisi pada tabel Kas Tunai.');
+
+        $sheetKas = $spreadsheet->getSheetByName('KAS BUMDESA');
+        if ($sheetKas === null) {
+            throw new Exception('Sheet KAS BUMDESA tidak ditemukan pada template LAPKEU INDUK BUMDESA.');
+        }
+
+        $sheetKas->setCellValue('C7', ($bulan > 0) ? ": {$bulanUpper} {$tahun}" : ": TAHUNAN {$tahun}");
+
+        $pusatId = (int) (UnitUsaha::where('kode_unit', 'PUSAT')->value('id_unit') ?? 1);
+        $kasEntries = $this->collectCentralKasAndMemorialEntries($tahun, $bulan, $pusatId)['kas_entries'];
+
+        $firstDataRow = 11;
+        $lastDataRow = 49;
+        $capacity = $lastDataRow - $firstDataRow + 1;
+
+        if (count($kasEntries) > $capacity) {
+            throw new Exception('Jumlah baris Kas Tunai melebihi kapasitas template (baris 11-49). Buku Memorial tidak digeser.');
+        }
+
+        for ($i = 0; $i < $capacity; $i++) {
+            $row = $firstDataRow + $i;
+            if ($i < count($kasEntries)) {
+                $entry = $kasEntries[$i];
+                $sheetKas->setCellValue('A' . $row, $entry['tanggal']);
+                $sheetKas->setCellValue('B' . $row, $entry['uraian']);
+                $sheetKas->setCellValue('C' . $row, $entry['no_bukti']);
+                $sheetKas->setCellValue('D' . $row, $entry['kode']);
+                $sheetKas->setCellValue('E' . $row, $entry['masuk']);
+                $sheetKas->setCellValue('F' . $row, $entry['keluar']);
+            } else {
+                foreach (['A', 'B', 'C', 'D', 'E', 'F'] as $column) {
+                    $sheetKas->setCellValue($column . $row, null);
+                }
+            }
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
     }
 
     /**

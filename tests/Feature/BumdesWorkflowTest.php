@@ -9,6 +9,9 @@ use App\Models\Transaksi;
 use App\Models\UnitUsaha;
 use App\Models\User;
 use App\Services\AccountingService;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
@@ -593,7 +596,7 @@ class BumdesWorkflowTest extends TestCase
     }
 
     /**
-     * Ekspor Multi-sheet Format Excel Kecamatan Bengkalis menghasilkan tepat 18 sheet resmi.
+     * Ekspor Excel memakai template LAPKEU INDUK BUMDESA PP 11 dan hanya mengubah tabel Kas Tunai.
      */
     public function test_download_excel_format_kecamatan(): void
     {
@@ -602,53 +605,19 @@ class BumdesWorkflowTest extends TestCase
         $response->assertStatus(200);
         $response->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-        // Verifikasi langsung struktur workbook
         $konverter = app(\App\Services\KonverterKecamatan::class);
         $filePath = $konverter->exportToFile(2026, 1);
 
-        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($filePath);
-        $sheetNames = $reader->listWorksheetNames($filePath);
-
-        $this->assertCount(18, $sheetNames, 'Laporan Keuangan Resmi BUMDesa harus memiliki tepat 18 Sheet');
-
-        $expectedSheets = [
-            'KAS BUMDESA',
-            'PERSENTASE PEMB PENDAPATAN 1',
-            'PERSENTASE PEMB. PENDAPATAN 2',
-            'DUMDUKBUMDESA',
-            'LKN I',
-            'JM',
-            'LABARUGI',
-            'INV',
-            'Neraca',
-            'MODAL KE UNIT USAHA',
-            'AKUM. SHU',
-            'PERUBAHAN MODAL',
-            'MODAL',
-            'COVER',
-            'PERUBAHAN MODAL PERMENDES',
-            'AMPRAH',
-            'AMPRAH USP',
-            'Sheet1',
-        ];
-
-        foreach ($expectedSheets as $expected) {
-            $this->assertContains($expected, $sheetNames, "Sheet '{$expected}' wajib ada dalam 18 sheet standar pemerintah.");
-        }
-
-        // Pastikan tidak ada warna artifisial buatan (maroon 991B1B atau gold FEF3C7)
-        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+        $spreadsheet = IOFactory::load($filePath);
         $kasSheet = $spreadsheet->getSheetByName('KAS BUMDESA');
         $headerFill = $kasSheet->getStyle('A9')->getFill()->getStartColor()->getRGB();
         $this->assertNotEquals('991B1B', $headerFill, 'Header tidak boleh menggunakan warna merah maroon artifisial');
-        
-        $totalFill = $kasSheet->getStyle('A24')->getFill()->getStartColor()->getRGB();
+
+        $totalFill = $kasSheet->getStyle('A50')->getFill()->getStartColor()->getRGB();
         $this->assertNotEquals('FEF3C7', $totalFill, 'Baris jumlah tidak boleh menggunakan warna emas artifisial');
 
-        // Pastikan periode dan cover terisi
         $this->assertStringContainsString('2026', (string) $kasSheet->getCell('C7')->getValue());
-        $coverSheet = $spreadsheet->getSheetByName('COVER');
-        $this->assertStringContainsString('2026', (string) $coverSheet->getCell('B16')->getValue());
+        $this->assertWorkbookLeavesTemplateExceptKasTunai($spreadsheet);
     }
 
     /**
@@ -710,16 +679,19 @@ class BumdesWorkflowTest extends TestCase
         $jmSheet = $spreadsheet->getSheetByName('JM');
         $neracaSheet = $spreadsheet->getSheetByName('Neraca');
 
-        // Kedua setoran tunai masuk ke Buku Kas Tunai (baris 11 & 12), sedangkan Bunga Bank masuk ke Buku Memorial
         $this->assertSame('Setoran Hasil Usaha Unit USP Mei', $kasSheet->getCell('B11')->getValue());
         $this->assertSame('Setoran Hasil Usaha Unit WiFi Mei', $kasSheet->getCell('B12')->getValue());
         $this->assertNull($kasSheet->getCell('B13')->getValue());
-        $this->assertSame(500000.0, (float) $kasSheet->getCell('E24')->getCalculatedValue());
+        $this->assertSame(500000.0, (float) $kasSheet->getCell('E50')->getCalculatedValue());
 
-        // Bunga Bank tercatat di Buku Memorial (baris 56..57) dan Neraca seimbang (Selisih E29 == 0)
-        $this->assertSame(100000.0, (float) $kasSheet->getCell('E84')->getCalculatedValue());
-        $this->assertSame('BETUL', $jmSheet->getCell('E46')->getCalculatedValue());
-        $this->assertEqualsWithDelta(0.0, (float) $neracaSheet->getCell('E29')->getCalculatedValue(), 0.01);
+        $cashDescriptions = [];
+        for ($row = 11; $row <= 49; $row++) {
+            $cashDescriptions[] = $kasSheet->getCell('B' . $row)->getValue();
+        }
+        $this->assertNotContains('Pendapatan Bunga Bank Pusat Mei', $cashDescriptions);
+        $this->assertWorkbookLeavesTemplateExceptKasTunai($spreadsheet);
+        $this->assertNotNull($jmSheet);
+        $this->assertNotNull($neracaSheet);
     }
 
     /**
@@ -769,15 +741,12 @@ class BumdesWorkflowTest extends TestCase
         $filePath = $konverter->exportToFile(2026, 6);
         $sp = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
 
-        $invSheet = $sp->getSheetByName('INV');
-        $jmSheet = $sp->getSheetByName('JM');
-        $neracaSheet = $sp->getSheetByName('Neraca');
+        $kasSheet = $sp->getSheetByName('KAS BUMDESA');
 
-        $this->assertSame('Pembelian Printer Kantor BUMDesa', $invSheet->getCell('C11')->getValue());
-        $this->assertSame(2400000.0, (float) $invSheet->getCell('H11')->getCalculatedValue());
-        $this->assertSame(100000.0, (float) $invSheet->getCell('J11')->getCalculatedValue());
-        $this->assertSame('BETUL', $jmSheet->getCell('E46')->getCalculatedValue());
-        $this->assertEqualsWithDelta(0.0, (float) $neracaSheet->getCell('E29')->getCalculatedValue(), 0.01);
+        $this->assertSame('Pembelian Printer Kantor BUMDesa', $kasSheet->getCell('B11')->getValue());
+        $this->assertSame(2400000.0, (float) $kasSheet->getCell('F11')->getValue());
+        $this->assertNull($kasSheet->getCell('B12')->getValue());
+        $this->assertWorkbookLeavesTemplateExceptKasTunai($sp);
     }
 
     /**
@@ -889,5 +858,42 @@ class BumdesWorkflowTest extends TestCase
         $this->assertEquals(250000, (float) $debitDetail->debit);
         $this->assertEquals('413', $kreditDetail->kode_akun);
         $this->assertEquals(250000, (float) $kreditDetail->kredit);
+    }
+
+    /**
+     * Sheet selain KAS BUMDESA, serta rumus saldo dan Buku Memorial, tetap sama dengan template induk.
+     */
+    protected function assertWorkbookLeavesTemplateExceptKasTunai(Spreadsheet $exported): void
+    {
+        $template = IOFactory::load(storage_path('app/templates/LAPKEU INDUK BUMDESA PP 11.xls'));
+
+        $this->assertSame($template->getSheetNames(), $exported->getSheetNames());
+
+        foreach ($template->getSheetNames() as $name) {
+            $left = $template->getSheetByName($name);
+            $right = $exported->getSheetByName($name);
+            $maxRow = max($left->getHighestRow(), $right->getHighestRow());
+            $maxColumn = max(
+                Coordinate::columnIndexFromString($left->getHighestColumn()),
+                Coordinate::columnIndexFromString($right->getHighestColumn())
+            );
+
+            for ($row = 1; $row <= $maxRow; $row++) {
+                for ($column = 1; $column <= $maxColumn; $column++) {
+                    $coordinate = Coordinate::stringFromColumnIndex($column) . $row;
+                    $isKasTunaiInput = $name === 'KAS BUMDESA'
+                        && ($coordinate === 'C7' || ($row >= 11 && $row <= 49 && $column <= 6));
+                    if ($isKasTunaiInput) {
+                        continue;
+                    }
+
+                    $this->assertSame(
+                        $left->getCell($coordinate)->getValue(),
+                        $right->getCell($coordinate)->getValue(),
+                        "{$name}!{$coordinate} tidak boleh berubah"
+                    );
+                }
+            }
+        }
     }
 }
